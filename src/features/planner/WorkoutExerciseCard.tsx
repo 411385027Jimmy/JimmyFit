@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { WorkoutSet } from '../../types/fitness';
-import { ExerciseDemoView } from './ExerciseDemoView';
+import { ExerciseDemoPlayer } from './ExerciseDemoPlayer';
 import type { PlannedExerciseItem } from './types';
 
 interface WorkoutExerciseCardProps {
@@ -137,7 +137,7 @@ export function WorkoutExerciseCard({
         <div className="border-t border-slate-800/80 p-4 space-y-5 bg-[#090e1a]">
           {/* Top: Demo & Instructions */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <ExerciseDemoView exercise={exercise} />
+            <ExerciseDemoPlayer exercise={exercise} />
 
             <div className="p-4 rounded-xl bg-[#0c1220] border border-slate-800/80 space-y-2.5">
               <div className="flex items-center justify-between">

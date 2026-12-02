@@ -116,7 +116,11 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
 
       const missingOrOutdated = EXERCISES.filter((ex) => {
         const current = existingMap.get(ex.id);
-        return !current || current.gifUrl !== ex.gifUrl;
+        return (
+          !current ||
+          current.gifUrl !== ex.gifUrl ||
+          current.demoImages?.[0] !== ex.demoImages?.[0]
+        );
       });
 
       if (missingOrOutdated.length > 0) {
@@ -130,6 +134,17 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
       const latest = await getAllExercises();
       if (active && latest.length > 0) {
         setExercises(latest);
+        const latestMap = new Map(latest.map((ex) => [ex.id, ex]));
+        setSession((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            items: prev.items.map((item) => {
+              const fresh = latestMap.get(item.exercise.id);
+              return fresh ? { ...item, exercise: fresh } : item;
+            }),
+          };
+        });
       }
     }
     void syncExercises();

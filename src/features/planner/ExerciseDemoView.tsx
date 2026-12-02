@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Camera, Pause, Play } from 'lucide-react';
-import type { Exercise, MovementArchetype } from '../../types/fitness';
+import type { Exercise } from '../../types/fitness';
 
 interface ExerciseDemoViewProps {
   exercise: Exercise;
@@ -30,11 +30,38 @@ function lerpPoint(p1: Point, p2: Point, t: number): Point {
   return { x: lerp(p1.x, p2.x, t), y: lerp(p1.y, p2.y, t) };
 }
 
-function getArchetypePose(archetype: MovementArchetype, phase: number): StickPose {
+function getExercisePose(exercise: Exercise, phase: number): StickPose {
   // phase in [0, 1]: 0 = start/top, 1 = bottom/peak contraction
   const t = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
 
-  switch (archetype) {
+  // 槓鈴俯身划船 / 單臂啞鈴划船：屈髖俯身 45° 拉槓動作
+  if (
+    exercise.id === 'ex-barbell-row' ||
+    exercise.id === 'ex-dumbbell-row'
+  ) {
+    const ankle = { x: 146, y: 192 };
+    const knee = { x: 152, y: 154 };
+    const hip = { x: 126, y: 120 };
+    const shoulder = { x: 184, y: 84 };
+    const head = { x: 202, y: 74 };
+    const hand = lerpPoint({ x: 186, y: 146 }, { x: 162, y: 112 }, t);
+    const elbow = lerpPoint({ x: 185, y: 115 }, { x: 156, y: 84 }, t);
+    return {
+      head,
+      shoulder,
+      elbow,
+      hand,
+      hip,
+      knee,
+      ankle,
+      barbell: [
+        { x: hand.x - 24, y: hand.y },
+        { x: hand.x + 24, y: hand.y },
+      ],
+    };
+  }
+
+  switch (exercise.archetype) {
     case 'SQUAT': {
       const hip = lerpPoint({ x: 160, y: 112 }, { x: 132, y: 150 }, t);
       const shoulder = lerpPoint({ x: 164, y: 66 }, { x: 156, y: 102 }, t);
@@ -195,39 +222,31 @@ export function ExerciseDemoView({ exercise }: ExerciseDemoViewProps) {
     return () => cancelAnimationFrame(rafId);
   }, [isPlaying]);
 
-  const pose = getArchetypePose(exercise.archetype, phase);
+  const pose = getExercisePose(exercise, phase);
 
   return (
-    <div className="relative rounded-xl bg-[#070b14] border border-slate-800/90 overflow-hidden">
-      {/* Hidden preloaded gifUrl fallback check (data URI or URL) */}
-      <img
-        src={exercise.gifUrl}
-        alt={exercise.name}
-        className="sr-only"
-        loading="lazy"
-      />
-
-      {/* Top Telemetry Overlay */}
+    <div className="relative rounded-xl bg-[#0F1115] border border-white/10 overflow-hidden">
+      {/* Top Overlay */}
       <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between z-10 pointer-events-none">
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-900/90 text-cyan-300 border border-cyan-500/30 backdrop-blur-sm">
-          <Camera className="w-3 h-3" />
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] bg-black/60 text-zinc-200 border border-white/10 backdrop-blur-sm">
+          <Camera className="w-3 h-3 text-emerald-400" />
           建議機位：{exercise.recommendedCameraAngle}
         </span>
         <button
           type="button"
           onClick={() => setIsPlaying((p) => !p)}
           aria-label={isPlaying ? '暫停動作示範' : '播放動作示範'}
-          className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-900/90 text-slate-300 hover:text-white border border-slate-700 cursor-pointer"
+          className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-black/60 text-zinc-200 hover:text-white border border-white/10 cursor-pointer"
         >
           {isPlaying ? (
             <>
               <Pause className="w-3 h-3 text-emerald-400" />
-              LIVE
+              暫停
             </>
           ) : (
             <>
-              <Play className="w-3 h-3 text-cyan-400" />
-              PAUSED
+              <Play className="w-3 h-3 text-emerald-400 fill-current" />
+              播放
             </>
           )}
         </button>

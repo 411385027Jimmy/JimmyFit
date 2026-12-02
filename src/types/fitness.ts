@@ -12,8 +12,10 @@ export interface Exercise {
   name: string;
   muscleGroup: string;
   equipment: string;
-  /** 動作示範動圖網址 */
+  /** 動作示範縮圖網址 */
   gifUrl: string;
+  /** 雙幀動態示範圖片：[起始姿勢 0.jpg, 頂峰姿勢 1.jpg] */
+  demoImages?: [string, string];
   /** 動作要領步驟 */
   instructions: string[];
   /** 對應的生物力學分析原型 */

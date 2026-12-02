@@ -1,33 +1,13 @@
-import type { Exercise, MovementArchetype } from '../types/fitness';
+import type { Exercise } from '../types/fitness';
 
-/**
- * 產生離線可用的向量動作縮圖 Data URI，確保 gifUrl 欄位在任何網路環境下皆不會破圖
- */
-function createExercisePreviewDataUrl(
-  title: string,
-  archetype: MovementArchetype,
-): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" width="400" height="240">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0a0f1d"/>
-      <stop offset="100%" stop-color="#11192c"/>
-    </linearGradient>
-  </defs>
-  <rect width="400" height="240" fill="url(#bg)"/>
-  <g stroke="#1e293b" stroke-width="1">
-    <line x1="0" y1="200" x2="400" y2="200"/>
-    <line x1="200" y1="20" x2="200" y2="220" stroke-dasharray="4 4"/>
-  </g>
-  <circle cx="200" cy="68" r="14" fill="none" stroke="#22d3ee" stroke-width="3"/>
-  <line x1="200" y1="82" x2="200" y2="140" stroke="#10b981" stroke-width="4" stroke-linecap="round"/>
-  <line x1="200" y1="96" x2="165" y2="122" stroke="#22d3ee" stroke-width="3.5" stroke-linecap="round"/>
-  <line x1="200" y1="96" x2="235" y2="122" stroke="#22d3ee" stroke-width="3.5" stroke-linecap="round"/>
-  <line x1="200" y1="140" x2="178" y2="196" stroke="#10b981" stroke-width="4" stroke-linecap="round"/>
-  <line x1="200" y1="140" x2="222" y2="196" stroke="#10b981" stroke-width="4" stroke-linecap="round"/>
-  <text x="200" y="224" fill="#94a3b8" font-family="monospace" font-size="12" text-anchor="middle">${archetype} · ${title}</text>
-</svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+const FREE_EXERCISE_DB_BASE =
+  'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
+
+function freeExerciseImages(folderName: string): [string, string] {
+  return [
+    `${FREE_EXERCISE_DB_BASE}/${folderName}/0.jpg`,
+    `${FREE_EXERCISE_DB_BASE}/${folderName}/1.jpg`,
+  ];
 }
 
 export const EXERCISES: Exercise[] = [
@@ -39,7 +19,8 @@ export const EXERCISES: Exercise[] = [
     name: '槓鈴平板臥推 (Barbell Bench Press)',
     muscleGroup: '胸大肌 / 前三角肌 / 三頭肌',
     equipment: '槓鈴 / 臥推椅',
-    gifUrl: createExercisePreviewDataUrl('Barbell Bench Press', 'HORIZONTAL_PUSH'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Barbell_Bench_Press_-_Medium_Grip/0.jpg`,
+    demoImages: freeExerciseImages('Barbell_Bench_Press_-_Medium_Grip'),
     instructions: [
       '仰臥於平板臥推椅，雙眼正對槓鈴下方，雙腳穩踩地面建立下肢張力。',
       '肩胛骨後縮並下沉貼緊椅面，維持自然胸椎微拱。',
@@ -54,7 +35,8 @@ export const EXERCISES: Exercise[] = [
     name: '啞鈴平板臥推 (Dumbbell Bench Press)',
     muscleGroup: '胸大肌 / 前三角肌 / 三頭肌',
     equipment: '啞鈴 / 臥推椅',
-    gifUrl: createExercisePreviewDataUrl('Dumbbell Bench Press', 'HORIZONTAL_PUSH'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Dumbbell_Bench_Press/0.jpg`,
+    demoImages: freeExerciseImages('Dumbbell_Bench_Press'),
     instructions: [
       '仰臥於平板椅，雙腳穩踩地面，肩胛骨後縮下沉貼緊椅面。',
       '雙手將啞鈴推至胸線正上方，手腕保持中立。',
@@ -69,7 +51,8 @@ export const EXERCISES: Exercise[] = [
     name: '上斜啞鈴臥推 (Incline Dumbbell Press)',
     muscleGroup: '上胸肌 / 前三角肌 / 三頭肌',
     equipment: '啞鈴 / 可調式臥推椅',
-    gifUrl: createExercisePreviewDataUrl('Incline Dumbbell Press', 'HORIZONTAL_PUSH'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Incline_Dumbbell_Press/0.jpg`,
+    demoImages: freeExerciseImages('Incline_Dumbbell_Press'),
     instructions: [
       '將臥推椅調整至 30–45° 上斜角度，仰臥後收緊肩胛骨貼緊椅背。',
       '雙手持啞鈴置於鎖骨上方，掌心朝前、前臂垂直地面。',
@@ -84,7 +67,8 @@ export const EXERCISES: Exercise[] = [
     name: '標準伏地挺身 (Push-Up)',
     muscleGroup: '胸大肌 / 前三角肌 / 三頭肌 / 核心',
     equipment: '徒手',
-    gifUrl: createExercisePreviewDataUrl('Push-Up', 'HORIZONTAL_PUSH'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Pushups/0.jpg`,
+    demoImages: freeExerciseImages('Pushups'),
     instructions: [
       '雙手略寬於肩撐地，手指微張朝前，全身從頭到腳跟呈一直線。',
       '核心與臀部收緊，避免腰部塌陷或臀部過高抬起。',
@@ -103,7 +87,8 @@ export const EXERCISES: Exercise[] = [
     name: '寬握引體向上 (Pull-Up)',
     muscleGroup: '背闊肌 / 菱形肌 / 二頭肌',
     equipment: '單槓',
-    gifUrl: createExercisePreviewDataUrl('Pull-Up', 'PULL'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Pullups/0.jpg`,
+    demoImages: freeExerciseImages('Pullups'),
     instructions: [
       '雙手寬於肩距正握單槓，身體自然垂懸，核心微收避免晃動。',
       '先啟動肩胛骨下沉與後收，再彎曲手肘將胸口拉向單槓。',
@@ -118,7 +103,8 @@ export const EXERCISES: Exercise[] = [
     name: '槓鈴俯身划船 (Barbell Bent-Over Row)',
     muscleGroup: '背闊肌 / 斜方肌中下束 / 菱形肌 / 豎脊肌',
     equipment: '槓鈴',
-    gifUrl: createExercisePreviewDataUrl('Barbell Bent-Over Row', 'PULL'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Bent_Over_Barbell_Row/0.jpg`,
+    demoImages: freeExerciseImages('Bent_Over_Barbell_Row'),
     instructions: [
       '雙腳與肩同寬站立，屈髖俯身約 45°，保持脊椎中立不圓背。',
       '雙手略寬於肩正握槓鈴，手臂自然垂直下垂。',
@@ -133,7 +119,8 @@ export const EXERCISES: Exercise[] = [
     name: '單臂啞鈴划船 (Single-Arm Dumbbell Row)',
     muscleGroup: '背闊肌 / 菱形肌 / 後三角肌',
     equipment: '啞鈴 / 臥推椅',
-    gifUrl: createExercisePreviewDataUrl('Single-Arm Dumbbell Row', 'PULL'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/One-Arm_Dumbbell_Row/0.jpg`,
+    demoImages: freeExerciseImages('One-Arm_Dumbbell_Row'),
     instructions: [
       '單手與同側膝蓋撐於臥推椅上，另一腳穩踩地面，背部保持平坦平行地面。',
       '另一手持啞鈴自然下垂，肩胛骨微放鬆拉伸背闊肌。',
@@ -148,7 +135,8 @@ export const EXERCISES: Exercise[] = [
     name: '滑輪寬握下拉 (Lat Pulldown)',
     muscleGroup: '背闊肌 / 大圓肌 / 二頭肌',
     equipment: '滑輪機',
-    gifUrl: createExercisePreviewDataUrl('Lat Pulldown', 'PULL'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Wide-Grip_Lat_Pulldown/0.jpg`,
+    demoImages: freeExerciseImages('Wide-Grip_Lat_Pulldown'),
     instructions: [
       '坐姿調整腿墊壓緊大腿上方，雙手寬於肩距正握橫槓。',
       '軀幹微向後傾約 10–15°，挺胸並先將肩胛骨下沉。',
@@ -167,7 +155,8 @@ export const EXERCISES: Exercise[] = [
     name: '槓鈴深蹲 (Barbell Back Squat)',
     muscleGroup: '股四頭肌 / 臀大肌 / 核心',
     equipment: '槓鈴',
-    gifUrl: createExercisePreviewDataUrl('Barbell Squat', 'SQUAT'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Barbell_Full_Squat/0.jpg`,
+    demoImages: freeExerciseImages('Barbell_Full_Squat'),
     instructions: [
       '雙腳與肩同寬或略寬，腳尖微朝外約 15–30°。',
       '深吸一口氣執行腹式呼吸建立核心張力（Valsalva）。',
@@ -182,7 +171,8 @@ export const EXERCISES: Exercise[] = [
     name: '啞鈴高腳杯深蹲 (Dumbbell Goblet Squat)',
     muscleGroup: '股四頭肌 / 臀大肌 / 核心',
     equipment: '啞鈴',
-    gifUrl: createExercisePreviewDataUrl('Goblet Squat', 'SQUAT'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Goblet_Squat/0.jpg`,
+    demoImages: freeExerciseImages('Goblet_Squat'),
     instructions: [
       '雙手掌心托住單顆啞鈴一端置於胸前，手肘自然向下收緊貼近軀幹。',
       '雙腳略寬於肩、腳尖微朝外站立，保持抬頭挺胸。',
@@ -197,7 +187,8 @@ export const EXERCISES: Exercise[] = [
     name: '徒手深蹲 (Bodyweight Squat)',
     muscleGroup: '股四頭肌 / 臀大肌 / 核心',
     equipment: '徒手',
-    gifUrl: createExercisePreviewDataUrl('Bodyweight Squat', 'SQUAT'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Bodyweight_Squat/0.jpg`,
+    demoImages: freeExerciseImages('Bodyweight_Squat'),
     instructions: [
       '雙腳與肩同寬站立，腳尖微朝外約 15°，雙手可向前平舉維持平衡。',
       '核心微收，臀部向後下方坐出，膝蓋順著腳尖方向彎曲。',
@@ -212,7 +203,8 @@ export const EXERCISES: Exercise[] = [
     name: '羅馬尼亞硬舉 (Romanian Deadlift)',
     muscleGroup: '膕繩肌 / 臀大肌 / 豎脊肌',
     equipment: '槓鈴',
-    gifUrl: createExercisePreviewDataUrl('Romanian Deadlift', 'HINGE'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Romanian_Deadlift/0.jpg`,
+    demoImages: freeExerciseImages('Romanian_Deadlift'),
     instructions: [
       '雙腳與髖同寬站立，雙手正握槓鈴置於大腿前側。',
       '膝蓋微彎鎖定角度，保持背部平直與肩胛下沉。',
@@ -227,7 +219,8 @@ export const EXERCISES: Exercise[] = [
     name: '啞鈴羅馬尼亞硬舉 (Dumbbell RDL)',
     muscleGroup: '膕繩肌 / 臀大肌 / 豎脊肌',
     equipment: '啞鈴',
-    gifUrl: createExercisePreviewDataUrl('Dumbbell RDL', 'HINGE'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Stiff-Legged_Dumbbell_Deadlift/0.jpg`,
+    demoImages: freeExerciseImages('Stiff-Legged_Dumbbell_Deadlift'),
     instructions: [
       '雙手持啞鈴置於大腿前側，雙腳與髖同寬站立，肩胛骨後縮下沉。',
       '膝蓋保持微彎固定角度，吸氣將臀部水平向後推。',
@@ -242,7 +235,8 @@ export const EXERCISES: Exercise[] = [
     name: '保加利亞分腿蹲 (Bulgarian Split Squat)',
     muscleGroup: '股四頭肌 / 臀大肌 / 穩定核心',
     equipment: '啞鈴 / 徒手',
-    gifUrl: createExercisePreviewDataUrl('Bulgarian Split Squat', 'SQUAT'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Split_Squat_with_Dumbbells/0.jpg`,
+    demoImages: freeExerciseImages('Split_Squat_with_Dumbbells'),
     instructions: [
       '背對長椅站立，將單腳腳背輕放於後方椅面上，前腳向前跨出約兩步距離。',
       '雙手可自然垂放持啞鈴或叉腰，軀幹保持挺直略微前傾。',
@@ -261,7 +255,8 @@ export const EXERCISES: Exercise[] = [
     name: '站姿槓鈴肩推 (Overhead Barbell Press)',
     muscleGroup: '前/中三角肌 / 三頭肌 / 核心',
     equipment: '槓鈴',
-    gifUrl: createExercisePreviewDataUrl('Overhead Press', 'VERTICAL_PUSH'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Standing_Military_Press/0.jpg`,
+    demoImages: freeExerciseImages('Standing_Military_Press'),
     instructions: [
       '雙腳與肩同寬站立，臀部與核心收緊避免下背過度反弓。',
       '雙手略寬於肩握槓，將槓鈴置於鎖骨上方，手肘略微向前。',
@@ -276,7 +271,8 @@ export const EXERCISES: Exercise[] = [
     name: '坐姿啞鈴肩推 (Seated Dumbbell Shoulder Press)',
     muscleGroup: '前/中三角肌 / 三頭肌',
     equipment: '啞鈴 / 臥推椅',
-    gifUrl: createExercisePreviewDataUrl('Dumbbell Shoulder Press', 'VERTICAL_PUSH'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Dumbbell_Shoulder_Press/0.jpg`,
+    demoImages: freeExerciseImages('Dumbbell_Shoulder_Press'),
     instructions: [
       '將椅背調至近垂直（約 80–85°），背部與臀部貼緊椅墊，雙腳踩穩地面。',
       '雙手持啞鈴舉至耳朵兩側高度，手肘略微內收於肩胛骨平面。',
@@ -291,7 +287,8 @@ export const EXERCISES: Exercise[] = [
     name: '啞鈴側平舉 (Dumbbell Lateral Raise)',
     muscleGroup: '中三角肌 / 棘上肌',
     equipment: '啞鈴',
-    gifUrl: createExercisePreviewDataUrl('Lateral Raise', 'ISOLATION'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Side_Lateral_Raise/0.jpg`,
+    demoImages: freeExerciseImages('Side_Lateral_Raise'),
     instructions: [
       '雙腳與肩同寬站立，雙手持啞鈴置於大腿兩側，手肘保持微彎。',
       '軀幹微向前傾約 5–10°，保持核心穩定不前後晃動借力。',
@@ -306,7 +303,8 @@ export const EXERCISES: Exercise[] = [
     name: '折刀伏地挺身 (Pike Push-Up)',
     muscleGroup: '前/中三角肌 / 三頭肌 / 上胸',
     equipment: '徒手',
-    gifUrl: createExercisePreviewDataUrl('Pike Push-Up', 'VERTICAL_PUSH'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Handstand_Push-Ups/0.jpg`,
+    demoImages: freeExerciseImages('Handstand_Push-Ups'),
     instructions: [
       '雙手撐地與肩同寬，將臀部高高抬起使身體呈倒 V 字形。',
       '保持雙腿盡量伸直，視線看向雙腳之間。',
@@ -325,7 +323,8 @@ export const EXERCISES: Exercise[] = [
     name: '啞鈴二頭彎舉 (Dumbbell Bicep Curl)',
     muscleGroup: '肱二頭肌 / 肱肌',
     equipment: '啞鈴',
-    gifUrl: createExercisePreviewDataUrl('Dumbbell Curl', 'ISOLATION'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Dumbbell_Bicep_Curl/0.jpg`,
+    demoImages: freeExerciseImages('Dumbbell_Bicep_Curl'),
     instructions: [
       '雙腳與肩同寬站立，雙手持啞鈴自然垂放於身體兩側。',
       '大臂固定貼近軀幹兩側，避免借力前後擺動。',
@@ -340,7 +339,8 @@ export const EXERCISES: Exercise[] = [
     name: '滑輪繩索三頭下壓 (Cable Tricep Pushdown)',
     muscleGroup: '肱三頭肌',
     equipment: '滑輪機',
-    gifUrl: createExercisePreviewDataUrl('Tricep Pushdown', 'ISOLATION'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Triceps_Pushdown_-_Rope_Attachment/0.jpg`,
+    demoImages: freeExerciseImages('Triceps_Pushdown_-_Rope_Attachment'),
     instructions: [
       '面對滑輪機站立，雙手握住繩索握把，大臂緊貼身體兩側不動。',
       '軀幹微前傾並收緊核心，保持肩部下沉穩定。',
@@ -355,7 +355,8 @@ export const EXERCISES: Exercise[] = [
     name: '鑽石伏地挺身 (Diamond Push-Up)',
     muscleGroup: '肱三頭肌 / 內胸 / 前三角肌',
     equipment: '徒手',
-    gifUrl: createExercisePreviewDataUrl('Diamond Push-Up', 'HORIZONTAL_PUSH'),
+    gifUrl: `${FREE_EXERCISE_DB_BASE}/Push-Ups_-_Close_Triceps_Position/0.jpg`,
+    demoImages: freeExerciseImages('Push-Ups_-_Close_Triceps_Position'),
     instructions: [
       '採取伏地挺身姿勢，將雙手食指與拇指於胸口正下方靠攏呈鑽石形。',
       '收緊核心與臀部，維持頭、背、腿呈一直線。',
