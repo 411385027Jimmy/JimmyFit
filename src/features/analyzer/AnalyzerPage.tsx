@@ -48,17 +48,36 @@ const ARCHETYPE_OPTIONS: MovementArchetype[] = [
   'CUSTOM',
 ];
 
-export function AnalyzerPage() {
+export interface AnalyzerPageProps {
+  initialExerciseId?: string;
+  initialArchetype?: MovementArchetype;
+  selectionRequestKey?: number;
+  onViewHistory?: () => void;
+}
+
+export function AnalyzerPage({
+  initialExerciseId,
+  initialArchetype,
+  selectionRequestKey,
+  onViewHistory,
+}: AnalyzerPageProps = {}) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  const initialExercise = useMemo(() => {
+    if (initialExerciseId) {
+      return EXERCISES.find((ex) => ex.id === initialExerciseId) ?? EXERCISES[0];
+    }
+    return EXERCISES[0];
+  }, [initialExerciseId]);
 
   // 動作與原型狀態
   const [exercises, setExercises] = useState<Exercise[]>(EXERCISES);
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>(
-    EXERCISES[0]?.id ?? 'ex-barbell-squat',
+    initialExerciseId ?? initialExercise?.id ?? 'ex-barbell-squat',
   );
   const [archetype, setArchetype] = useState<MovementArchetype>(
-    EXERCISES[0]?.archetype ?? 'SQUAT',
+    initialArchetype ?? initialExercise?.archetype ?? 'SQUAT',
   );
 
   // 影片與播放控制狀態
@@ -93,6 +112,19 @@ export function AnalyzerPage() {
     savedAt: number;
   } | null>(null);
 
+  // 當從課表頁或歷史紀錄跳轉帶入指定動作時，自動同步動作與生物力學原型
+  useEffect(() => {
+    if (!initialExerciseId) return;
+    setSelectedExerciseId(initialExerciseId);
+    const matched =
+      exercises.find((ex) => ex.id === initialExerciseId) ??
+      EXERCISES.find((ex) => ex.id === initialExerciseId);
+    const resolvedArchetype = initialArchetype ?? matched?.archetype;
+    if (resolvedArchetype) {
+      setArchetype(resolvedArchetype);
+    }
+  }, [initialExerciseId, initialArchetype, selectionRequestKey, exercises]);
+
   // 載入 IndexedDB 動作清單
   useEffect(() => {
     let active = true;
@@ -100,7 +132,10 @@ export function AnalyzerPage() {
       .then(() => getAllExercises())
       .then((list) => {
         if (active && list.length > 0) {
-          setExercises(list);
+          const map = new Map<string, Exercise>();
+          for (const ex of EXERCISES) map.set(ex.id, ex);
+          for (const ex of list) map.set(ex.id, ex);
+          setExercises(Array.from(map.values()));
         }
       })
       .catch(() => {
@@ -590,6 +625,7 @@ export function AnalyzerPage() {
             hasVideo={Boolean(videoUrl)}
             onJumpToFrame={handleSeekFrame}
             onSaveReport={handleSaveReport}
+            onViewHistory={onViewHistory}
           />
         </div>
       </div>

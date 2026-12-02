@@ -18,6 +18,7 @@ export interface DiagnosticPanelProps {
   hasVideo: boolean;
   onJumpToFrame: (frame: number) => void;
   onSaveReport: () => void;
+  onViewHistory?: () => void;
 }
 
 function getStatusBadge(status: BiomechanicalMetric['status']) {
@@ -71,6 +72,7 @@ export function DiagnosticPanel({
   hasVideo,
   onJumpToFrame,
   onSaveReport,
+  onViewHistory,
 }: DiagnosticPanelProps) {
   const optimalCount = metrics.filter((m) => m.status === 'OPTIMAL').length;
   const issueCount = metrics.length - optimalCount;
@@ -106,14 +108,25 @@ export function DiagnosticPanel({
 
       {/* Saved Confirmation Toast */}
       {savedReportInfo && (
-        <div className="mx-4 mt-3 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2 text-xs text-emerald-300">
+        <div className="mx-4 mt-3 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-300">
           <span className="flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
             已寫入 IndexedDB（含 {savedReportInfo.screenshotCount} 張證據影格截圖）
           </span>
-          <span className="font-mono text-[10px] text-emerald-400/80">
-            {new Date(savedReportInfo.savedAt).toLocaleTimeString()}
-          </span>
+          <div className="flex items-center gap-2 ml-auto">
+            {onViewHistory && (
+              <button
+                type="button"
+                onClick={onViewHistory}
+                className="px-2 py-0.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-[11px] font-semibold text-emerald-200 transition-colors cursor-pointer"
+              >
+                前往歷史紀錄檢視
+              </button>
+            )}
+            <span className="font-mono text-[10px] text-emerald-400/80">
+              {new Date(savedReportInfo.savedAt).toLocaleTimeString()}
+            </span>
+          </div>
         </div>
       )}
 

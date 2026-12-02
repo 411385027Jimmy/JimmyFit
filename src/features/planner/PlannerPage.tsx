@@ -16,7 +16,11 @@ import {
   saveWorkoutLog,
   seedExercisesIfEmpty,
 } from '../../db/indexedDb';
-import type { Exercise, WorkoutSet } from '../../types/fitness';
+import type {
+  Exercise,
+  MovementArchetype,
+  WorkoutSet,
+} from '../../types/fitness';
 import { ExercisePickerModal } from './ExercisePickerModal';
 import { PlannerWizard } from './PlannerWizard';
 import { RestTimerFloating } from './RestTimerFloating';
@@ -35,7 +39,10 @@ import {
 } from './workoutGenerator';
 
 interface PlannerPageProps {
-  onAnalyzeExercise?: (exerciseId: string) => void;
+  onAnalyzeExercise?: (
+    exerciseId: string,
+    archetype?: MovementArchetype,
+  ) => void;
 }
 
 const ACTIVE_SESSION_STORAGE_KEY = 'ironflow-active-session-v1';
@@ -181,16 +188,24 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
   };
 
   const handleAnalyzePose = (exerciseId: string) => {
+    const matched =
+      exercises.find((ex) => ex.id === exerciseId) ??
+      session?.items.find((item) => item.exercise.id === exerciseId)?.exercise;
+    const targetArchetype = matched?.archetype;
     const targetUrl = `/analyzer?exerciseId=${encodeURIComponent(exerciseId)}`;
-    window.history.pushState({ exerciseId }, '', targetUrl);
-    window.dispatchEvent(
-      new CustomEvent('ironflow:navigate-analyzer', {
-        detail: { exerciseId },
-      }),
+    window.history.pushState(
+      { exerciseId, archetype: targetArchetype },
+      '',
+      targetUrl,
     );
     if (onAnalyzeExercise) {
-      onAnalyzeExercise(exerciseId);
+      onAnalyzeExercise(exerciseId, targetArchetype);
     } else {
+      window.dispatchEvent(
+        new CustomEvent('ironflow:navigate-analyzer', {
+          detail: { exerciseId, archetype: targetArchetype },
+        }),
+      );
       showToast(
         `已準備導向 ${targetUrl}（請點擊導覽列「AI 動作分析」或待路由對接）`,
       );
