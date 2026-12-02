@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme {
+  --color-iron-bg: #060913;
+  --color-iron-surface: #0c1220;
+  --color-iron-card: #11192c;
+  --color-iron-border: #1e293b;
+  --color-neon-emerald: #10b981;
+  --color-neon-cyan: #22d3ee;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #060913;
+    color: #f1f5f9;
+    font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  /* Custom dark scrollbar for telemetry dashboard feel */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #060913;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+}
