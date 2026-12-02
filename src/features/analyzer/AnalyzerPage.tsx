@@ -94,6 +94,7 @@ export function AnalyzerPage({
   const [singleFrameCache, setSingleFrameCache] = useState<
     Record<number, SingleFramePoseResult>
   >({});
+  const [selectedRep, setSelectedRep] = useState<number | 'ALL'>('ALL');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analysisProgress, setAnalysisProgress] = useState<number>(0);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
@@ -149,13 +150,20 @@ export function AnalyzerPage({
     };
   }, [videoUrl]);
 
-  // 依據已建模骨架影格與動作原型，即時衍生生物力學診斷指標與時間軸區段
-  const { metrics, timelineSegments } = useMemo(() => {
+  // 依據已建模骨架影格與動作原型，即時衍生有效次數診斷指標、逐次 Rep 摘要與時間軸區段
+  const { metrics, timelineSegments, reps } = useMemo(() => {
     if (poseFrames.length === 0) {
-      return { metrics: [], timelineSegments: [] };
+      return { metrics: [], timelineSegments: [], reps: [] };
     }
     return analyzeMovementBiomechanics(poseFrames, archetype);
   }, [poseFrames, archetype]);
+
+  // 依據目前選擇的 Rep（全部有效次數 或 單一 Rep）決定顯示的診斷指標
+  const displayedMetrics = useMemo(() => {
+    if (selectedRep === 'ALL') return metrics;
+    const found = reps.find((r) => r.repNumber === selectedRep);
+    return found ? found.metrics : metrics;
+  }, [selectedRep, metrics, reps]);
 
   // 播放期間以 requestAnimationFrame 同步影格編號
   useEffect(() => {
@@ -246,6 +254,7 @@ export function AnalyzerPage({
     setVideoFileName(fileName);
     setPoseFrames([]);
     setSingleFrameCache({});
+    setSelectedRep('ALL');
     setStrokes([]);
     setCurrentFrame(0);
     setIsPlaying(false);
@@ -343,6 +352,7 @@ export function AnalyzerPage({
     setAnalysisProgress(0);
     setAnalysisError(null);
     setSavedReportInfo(null);
+    setSelectedRep('ALL');
 
     try {
       const {
@@ -470,6 +480,16 @@ export function AnalyzerPage({
       );
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleSelectRep = (rep: number | 'ALL') => {
+    setSelectedRep(rep);
+    if (rep !== 'ALL') {
+      const target = reps.find((r) => r.repNumber === rep);
+      if (target) {
+        void handleSeekFrame(target.bottomFrame);
+      }
     }
   };
 
@@ -605,7 +625,10 @@ export function AnalyzerPage({
 
         <div className="lg:col-span-5 xl:col-span-4">
           <DiagnosticPanel
-            metrics={metrics}
+            metrics={displayedMetrics}
+            reps={reps}
+            selectedRep={selectedRep}
+            onSelectRep={handleSelectRep}
             fps={fps}
             currentFrame={currentFrame}
             isAnalyzing={isAnalyzing}

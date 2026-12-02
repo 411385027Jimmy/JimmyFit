@@ -594,7 +594,7 @@ export function VideoWorkbench({
         {/* Colored Timeline Segments Bar */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <span>動作時間軸</span>
               <span className="inline-flex items-center gap-1 text-emerald-400">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -607,6 +607,10 @@ export function VideoWorkbench({
               <span className="inline-flex items-center gap-1 text-rose-300">
                 <span className="w-2 h-2 rounded-full bg-rose-400" />
                 需注意
+              </span>
+              <span className="inline-flex items-center gap-1 text-zinc-500">
+                <span className="w-2 h-2 rounded-full bg-zinc-600" />
+                準備/放槓
               </span>
             </div>
             <span className="font-mono text-zinc-400">
@@ -637,11 +641,13 @@ export function VideoWorkbench({
                   ((seg.endFrame - seg.startFrame + 1) / totalFrames) * 100,
                 );
                 const bgClass =
-                  seg.status === 'INVALID'
-                    ? 'bg-rose-500/75'
-                    : seg.status === 'WARNING'
-                      ? 'bg-amber-400/70'
-                      : 'bg-emerald-500/70';
+                  seg.status === 'SETUP'
+                    ? 'bg-zinc-600/45'
+                    : seg.status === 'INVALID'
+                      ? 'bg-rose-500/75'
+                      : seg.status === 'WARNING'
+                        ? 'bg-amber-400/70'
+                        : 'bg-emerald-500/70';
                 return (
                   <div
                     key={`${seg.startFrame}-${seg.endFrame}-${idx}`}

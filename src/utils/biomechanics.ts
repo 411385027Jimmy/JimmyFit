@@ -1,6 +1,7 @@
 import type {
   BiomechanicalMetric,
   MovementArchetype,
+  RepSummary,
   TimelineSegment,
 } from '../types/fitness';
 
@@ -61,10 +62,14 @@ export interface FramePoseData {
   landmarks: PoseLandmark[];
   /** MediaPipe 3D 真實世界座標（公尺，供無 2D 透視畸變的生物力學角度計算） */
   worldLandmarks?: PoseLandmark[];
+  /** 是否因遮擋瞬移或軀幹坍縮而被線性插值重建 */
+  isInterpolated?: boolean;
 }
 
 export const MIN_LANDMARK_VISIBILITY = 0.65;
 export const DEFAULT_EMA_ALPHA = 0.4;
+export const VELOCITY_CLAMP_SHOULDER_RATIO = 0.25;
+export const TORSO_COLLAPSE_MEDIAN_RATIO = 0.55;
 
 export interface AngleOverlay {
   id: string;
@@ -80,6 +85,7 @@ export interface AngleOverlay {
 export interface BiomechanicsAnalysisResult {
   metrics: BiomechanicalMetric[];
   timelineSegments: TimelineSegment[];
+  reps: RepSummary[];
 }
 
 export const ARCHETYPE_LABELS: Record<MovementArchetype, string> = {
@@ -276,10 +282,219 @@ export function smoothPoseFrames(
       timestamp: cur.timestamp,
       landmarks: nextLandmarks,
       worldLandmarks: nextWorld,
+      isInterpolated: cur.isInterpolated,
     });
   }
 
   return smoothed;
+}
+
+function medianValue(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[mid - 1] + sorted[mid]) / 2
+    : sorted[mid];
+}
+
+function getShoulderWidth2D(landmarks: PoseLandmark[]): number {
+  const l = landmarks[POSE_LANDMARKS.LEFT_SHOULDER];
+  const r = landmarks[POSE_LANDMARKS.RIGHT_SHOULDER];
+  if (!l || !r) return 0;
+  return Math.hypot(l.x - r.x, l.y - r.y);
+}
+
+function getTorsoLength2D(landmarks: PoseLandmark[]): number {
+  const ls = landmarks[POSE_LANDMARKS.LEFT_SHOULDER];
+  const rs = landmarks[POSE_LANDMARKS.RIGHT_SHOULDER];
+  const lh = landmarks[POSE_LANDMARKS.LEFT_HIP];
+  const rh = landmarks[POSE_LANDMARKS.RIGHT_HIP];
+  if (!ls || !rs || !lh || !rh) return 0;
+  const midSh = midpoint(ls, rs);
+  const midHip = midpoint(lh, rh);
+  return Math.hypot(midSh.x - midHip.x, midSh.y - midHip.y);
+}
+
+function interpolateLandmarkList(
+  prev: PoseLandmark[],
+  next: PoseLandmark[],
+  t: number,
+): PoseLandmark[] {
+  const clampedT = Math.max(0, Math.min(1, t));
+  return prev.map((a, i) => {
+    const b = next[i] ?? a;
+    return {
+      x: a.x + (b.x - a.x) * clampedT,
+      y: a.y + (b.y - a.y) * clampedT,
+      z:
+        a.z !== undefined && b.z !== undefined
+          ? a.z + (b.z - a.z) * clampedT
+          : a.z ?? b.z,
+      visibility: Math.min(a.visibility ?? 0.5, b.visibility ?? 0.5) * 0.85,
+    };
+  });
+}
+
+const VELOCITY_CHECK_JOINTS: number[] = [
+  POSE_LANDMARKS.LEFT_SHOULDER,
+  POSE_LANDMARKS.RIGHT_SHOULDER,
+  POSE_LANDMARKS.LEFT_ELBOW,
+  POSE_LANDMARKS.RIGHT_ELBOW,
+  POSE_LANDMARKS.LEFT_WRIST,
+  POSE_LANDMARKS.RIGHT_WRIST,
+  POSE_LANDMARKS.LEFT_HIP,
+  POSE_LANDMARKS.RIGHT_HIP,
+  POSE_LANDMARKS.LEFT_KNEE,
+  POSE_LANDMARKS.RIGHT_KNEE,
+];
+
+/**
+ * 全片逐格後處理：
+ * 1. 速度限制 (Velocity Clamping)：單幀關鍵點位移超過基準肩寬 25% 即判定瞬移異常
+ * 2. 軀幹坍縮檢查：軀幹長度驟減至中位數 55% 以下即判定遮擋失真
+ * 3. 遮擋幀線性插值補全：以前後最近正常影格重建平滑軌跡並標記 isInterpolated = true
+ * 4. 套用 EMA 平滑濾波消除殘餘抖動
+ */
+export function postProcessPoseFrames(
+  frames: FramePoseData[],
+  emaAlpha = DEFAULT_EMA_ALPHA,
+): FramePoseData[] {
+  if (frames.length <= 2) {
+    return smoothPoseFrames(frames, emaAlpha);
+  }
+
+  const shoulderWidths: number[] = [];
+  const torsoLengths: number[] = [];
+  for (const f of frames) {
+    if (f.landmarks.length < 29) continue;
+    const sw = getShoulderWidth2D(f.landmarks);
+    const tl = getTorsoLength2D(f.landmarks);
+    if (sw > 0.01) shoulderWidths.push(sw);
+    if (tl > 0.01) torsoLengths.push(tl);
+  }
+
+  const medianShoulder = medianValue(shoulderWidths);
+  const medianTorso = medianValue(torsoLengths);
+  // 側面視角肩寬投影較窄，以軀幹長度比例保底避免誤判正常移動
+  const baselineShoulderScale = Math.max(
+    medianShoulder,
+    medianTorso * 0.45,
+    0.08,
+  );
+  const maxStepDisp = baselineShoulderScale * VELOCITY_CLAMP_SHOULDER_RATIO;
+  const minTorsoLength = medianTorso * TORSO_COLLAPSE_MEDIAN_RATIO;
+
+  const flagged: boolean[] = new Array(frames.length).fill(false);
+  let lastValidIdx = -1;
+  let consecutiveVelocityFlags = 0;
+
+  for (let i = 0; i < frames.length; i += 1) {
+    const f = frames[i];
+    if (f.landmarks.length < 29) {
+      flagged[i] = true;
+      continue;
+    }
+
+    // 1. 軀幹長度驟減偵測 (< 55% 中位數)
+    const torsoLen = getTorsoLength2D(f.landmarks);
+    const torsoCollapsed = medianTorso > 0.05 && torsoLen < minTorsoLength;
+    if (torsoCollapsed) {
+      flagged[i] = true;
+      continue;
+    }
+
+    // 2. 單幀關鍵點速度限制 (> 基準肩寬 25%)
+    if (lastValidIdx >= 0) {
+      const prev = frames[lastValidIdx];
+      let maxDisp = 0;
+      for (const jIdx of VELOCITY_CHECK_JOINTS) {
+        const curLm = f.landmarks[jIdx];
+        const prevLm = prev.landmarks[jIdx];
+        if (!curLm || !prevLm) continue;
+        const vis = Math.min(curLm.visibility ?? 0, prevLm.visibility ?? 0);
+        if (vis < 0.4) continue;
+        const disp = Math.hypot(curLm.x - prevLm.x, curLm.y - prevLm.y);
+        if (disp > maxDisp) {
+          maxDisp = disp;
+        }
+      }
+
+      if (maxDisp > maxStepDisp && consecutiveVelocityFlags < 12) {
+        flagged[i] = true;
+        consecutiveVelocityFlags += 1;
+        continue;
+      }
+    }
+
+    lastValidIdx = i;
+    consecutiveVelocityFlags = 0;
+  }
+
+  // 3. 對連續標記為 isInterpolated 的失真區間進行前後正常影格線性插值重建
+  const reconstructed: FramePoseData[] = frames.map((f, idx) => ({
+    ...f,
+    landmarks: f.landmarks.map((lm) => ({ ...lm })),
+    worldLandmarks: f.worldLandmarks?.map((lm) => ({ ...lm })),
+    isInterpolated: flagged[idx],
+  }));
+
+  let i = 0;
+  while (i < reconstructed.length) {
+    if (!flagged[i]) {
+      i += 1;
+      continue;
+    }
+
+    const spanStart = i;
+    while (i < reconstructed.length && flagged[i]) {
+      i += 1;
+    }
+    const spanEnd = i - 1;
+
+    const prevIdx = spanStart - 1;
+    const nextIdx = spanEnd + 1;
+    const hasPrev = prevIdx >= 0 && !flagged[prevIdx];
+    const hasNext = nextIdx < reconstructed.length && !flagged[nextIdx];
+
+    for (let k = spanStart; k <= spanEnd; k += 1) {
+      if (hasPrev && hasNext) {
+        const prevFrame = reconstructed[prevIdx];
+        const nextFrame = reconstructed[nextIdx];
+        const totalGap = Math.max(1, nextFrame.frame - prevFrame.frame);
+        const t = (reconstructed[k].frame - prevFrame.frame) / totalGap;
+
+        reconstructed[k].landmarks = interpolateLandmarkList(
+          prevFrame.landmarks,
+          nextFrame.landmarks,
+          t,
+        );
+        if (prevFrame.worldLandmarks && nextFrame.worldLandmarks) {
+          reconstructed[k].worldLandmarks = interpolateLandmarkList(
+            prevFrame.worldLandmarks,
+            nextFrame.worldLandmarks,
+            t,
+          );
+        }
+      } else if (hasPrev) {
+        const prevFrame = reconstructed[prevIdx];
+        reconstructed[k].landmarks = prevFrame.landmarks.map((lm) => ({ ...lm }));
+        reconstructed[k].worldLandmarks = prevFrame.worldLandmarks?.map(
+          (lm) => ({ ...lm }),
+        );
+      } else if (hasNext) {
+        const nextFrame = reconstructed[nextIdx];
+        reconstructed[k].landmarks = nextFrame.landmarks.map((lm) => ({ ...lm }));
+        reconstructed[k].worldLandmarks = nextFrame.worldLandmarks?.map(
+          (lm) => ({ ...lm }),
+        );
+      }
+      reconstructed[k].isInterpolated = true;
+    }
+  }
+
+  // 4. 最後套用 EMA 平滑濾波
+  return smoothPoseFrames(reconstructed, emaAlpha);
 }
 
 /**
@@ -903,7 +1118,10 @@ export function getFrameAngleOverlays(
 // ==========================================
 
 function mergeTimelineSegments(
-  frameStatuses: Array<{ frame: number; status: 'VALID' | 'WARNING' | 'INVALID' }>,
+  frameStatuses: Array<{
+    frame: number;
+    status: 'VALID' | 'WARNING' | 'INVALID' | 'SETUP';
+  }>,
 ): TimelineSegment[] {
   if (frameStatuses.length === 0) return [];
 
@@ -1148,43 +1366,224 @@ function buildCoachingCopy(metric: BiomechanicalMetric): {
   }
 }
 
-export function analyzeMovementBiomechanics(
+interface RepBoundary {
+  repNumber: number;
+  startIndex: number;
+  bottomIndex: number;
+  endIndex: number;
+  startFrame: number;
+  bottomFrame: number;
+  endFrame: number;
+}
+
+/**
+ * 依據動作類型提取主要發力關節的垂直位置曲線 Y（影像座標系 +Y 朝下：數值越大位置越低）
+ * 臥推/肩推/拉類/孤立追蹤雙手手腕 (15, 16)；深蹲追蹤髖部 (23, 24)；硬舉追蹤肩部 (11, 12)
+ */
+function extractPrimaryVerticalSignal(
   frames: FramePoseData[],
   archetype: MovementArchetype,
-): BiomechanicsAnalysisResult {
-  const validFrames = frames.filter((f) => f.landmarks.length >= 29);
-  if (validFrames.length === 0) {
-    return { metrics: [], timelineSegments: [] };
+): number[] {
+  const pairIndices: [number, number] =
+    archetype === 'SQUAT'
+      ? [POSE_LANDMARKS.LEFT_HIP, POSE_LANDMARKS.RIGHT_HIP]
+      : archetype === 'HINGE'
+        ? [POSE_LANDMARKS.LEFT_SHOULDER, POSE_LANDMARKS.RIGHT_SHOULDER]
+        : [POSE_LANDMARKS.LEFT_WRIST, POSE_LANDMARKS.RIGHT_WRIST];
+
+  const raw = frames.map((f) => {
+    const a = f.landmarks[pairIndices[0]];
+    const b = f.landmarks[pairIndices[1]];
+    const visA = a?.visibility ?? 0;
+    const visB = b?.visibility ?? 0;
+    if (a && b && visA >= 0.45 && visB >= 0.45) {
+      return (a.y + b.y) / 2;
+    }
+    if (a && visA >= visB) return a.y;
+    if (b) return b.y;
+    return 0.5;
+  });
+
+  // 5 點移動平均濾波，平滑曲線以便精準抓取波峰與波谷
+  return raw.map((_, i) => {
+    let sum = 0;
+    let count = 0;
+    for (let d = -2; d <= 2; d += 1) {
+      const k = i + d;
+      if (k >= 0 && k < raw.length) {
+        sum += raw[k];
+        count += 1;
+      }
+    }
+    return count > 0 ? sum / count : raw[i];
+  });
+}
+
+/**
+ * 自動切分有效動作次數（Rep 1, Rep 2...）
+ * 起槓前與放槓後的靜止/調整片段不納入 Rep 區間，將標記為 SETUP
+ */
+export function segmentRepetitions(
+  frames: FramePoseData[],
+  archetype: MovementArchetype,
+): RepBoundary[] {
+  if (frames.length < 8) return [];
+
+  const signal = extractPrimaryVerticalSignal(frames, archetype);
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const v of signal) {
+    if (v < minY) minY = v;
+    if (v > maxY) maxY = v;
   }
 
-  // 取中間影格判斷主視角側別
-  const midFrame = validFrames[Math.floor(validFrames.length / 2)];
-  const side = getDominantSide(midFrame.landmarks);
-  const idx = getSideIndices(side);
+  const amplitude = maxY - minY;
+  if (amplitude < 0.04) {
+    return [];
+  }
 
-  let result: BiomechanicsAnalysisResult;
+  // 判斷動作是「高→低→高」(如臥推、深蹲) 還是「低→高→低」(如彎舉、從地面起拉)
+  const leadCount = Math.max(2, Math.floor(signal.length * 0.15));
+  const startBaseline = medianValue(signal.slice(0, leadCount));
+  const midY = (minY + maxY) / 2;
+  const startsAtTop = startBaseline <= midY;
+
+  // 將信號統一正規化為「0 = 起始端點、amplitude = 反轉端點（波谷/頂峰）」
+  const excursion = signal.map((v) => (startsAtTop ? v - minY : maxY - v));
+  const prominenceThreshold = amplitude * 0.28;
+
+  // 狀態機抓取交替的「起始端點 (LOW)」與「反轉端點 (HIGH)」
+  const extrema: Array<{ index: number; type: 'START' | 'TURN'; val: number }> =
+    [];
+  let seeking: 'TURN' | 'START' = 'TURN';
+  let candidateIdx = 0;
+  let candidateVal = excursion[0];
+
+  // 先找第一個真正的起始低點（在進入第一個反轉點前）
+  let minBeforeFirstTurnIdx = 0;
+  let minBeforeFirstTurnVal = excursion[0];
+
+  for (let i = 1; i < excursion.length; i += 1) {
+    const val = excursion[i];
+    if (seeking === 'TURN') {
+      if (extrema.length === 0 && val < minBeforeFirstTurnVal) {
+        minBeforeFirstTurnVal = val;
+        minBeforeFirstTurnIdx = i;
+      }
+      if (val > candidateVal) {
+        candidateVal = val;
+        candidateIdx = i;
+      } else if (candidateVal - val >= prominenceThreshold) {
+        if (extrema.length === 0) {
+          extrema.push({
+            index: minBeforeFirstTurnIdx,
+            type: 'START',
+            val: minBeforeFirstTurnVal,
+          });
+        }
+        extrema.push({ index: candidateIdx, type: 'TURN', val: candidateVal });
+        seeking = 'START';
+        candidateIdx = i;
+        candidateVal = val;
+      }
+    } else {
+      if (val < candidateVal) {
+        candidateVal = val;
+        candidateIdx = i;
+      } else if (val - candidateVal >= prominenceThreshold) {
+        extrema.push({ index: candidateIdx, type: 'START', val: candidateVal });
+        seeking = 'TURN';
+        candidateIdx = i;
+        candidateVal = val;
+      }
+    }
+  }
+
+  // 收尾：若最後停在尋找 START 階段，補上最後一個回落點
+  if (seeking === 'START' && extrema.length > 0) {
+    const lastTurn = extrema[extrema.length - 1];
+    if (lastTurn.val - candidateVal >= prominenceThreshold * 0.65) {
+      extrema.push({ index: candidateIdx, type: 'START', val: candidateVal });
+    }
+  }
+
+  const reps: RepBoundary[] = [];
+  const activeThreshold = amplitude * 0.08;
+
+  for (let i = 0; i + 2 < extrema.length; i += 1) {
+    const s = extrema[i];
+    const t = extrema[i + 1];
+    const e = extrema[i + 2];
+    if (s.type === 'START' && t.type === 'TURN' && e.type === 'START') {
+      // 稍微內縮兩端的靜止停留幀，精準避開起槓/放槓的 SETUP 靜止期
+      let trimmedStart = s.index;
+      while (
+        trimmedStart < t.index - 1 &&
+        excursion[trimmedStart] - s.val < activeThreshold
+      ) {
+        trimmedStart += 1;
+      }
+      trimmedStart = Math.max(s.index, trimmedStart - 1);
+
+      let trimmedEnd = e.index;
+      while (
+        trimmedEnd > t.index + 1 &&
+        excursion[trimmedEnd] - e.val < activeThreshold
+      ) {
+        trimmedEnd -= 1;
+      }
+      trimmedEnd = Math.min(e.index, trimmedEnd + 1);
+
+      if (trimmedEnd - trimmedStart >= 3) {
+        reps.push({
+          repNumber: reps.length + 1,
+          startIndex: trimmedStart,
+          bottomIndex: t.index,
+          endIndex: trimmedEnd,
+          startFrame: frames[trimmedStart].frame,
+          bottomFrame: frames[t.index].frame,
+          endFrame: frames[trimmedEnd].frame,
+        });
+      }
+    }
+  }
+
+  return reps;
+}
+
+interface InternalArchetypeResult {
+  metrics: BiomechanicalMetric[];
+  timelineSegments: TimelineSegment[];
+}
+
+function runArchetypeAnalyzer(
+  frames: FramePoseData[],
+  archetype: MovementArchetype,
+  idx: SideIndices,
+): InternalArchetypeResult {
+  let result: InternalArchetypeResult;
   switch (archetype) {
     case 'SQUAT':
-      result = analyzeSquat(validFrames, idx);
+      result = analyzeSquat(frames, idx);
       break;
     case 'HINGE':
-      result = analyzeHinge(validFrames, idx);
+      result = analyzeHinge(frames, idx);
       break;
     case 'HORIZONTAL_PUSH':
-      result = analyzeHorizontalPush(validFrames, idx);
+      result = analyzeHorizontalPush(frames, idx);
       break;
     case 'VERTICAL_PUSH':
-      result = analyzeVerticalPush(validFrames, idx);
+      result = analyzeVerticalPush(frames, idx);
       break;
     case 'PULL':
-      result = analyzePull(validFrames, idx);
+      result = analyzePull(frames, idx);
       break;
     case 'ISOLATION':
-      result = analyzeIsolation(validFrames, idx);
+      result = analyzeIsolation(frames, idx);
       break;
     case 'CUSTOM':
     default:
-      result = analyzeCustom(validFrames, idx);
+      result = analyzeCustom(frames, idx);
       break;
   }
 
@@ -1197,12 +1596,100 @@ export function analyzeMovementBiomechanics(
   };
 }
 
+function getStatusForFrameFromSegments(
+  frame: number,
+  segments: TimelineSegment[],
+): 'VALID' | 'WARNING' | 'INVALID' {
+  for (const seg of segments) {
+    if (frame >= seg.startFrame && frame <= seg.endFrame) {
+      return seg.status === 'SETUP' ? 'VALID' : seg.status;
+    }
+  }
+  return 'VALID';
+}
+
+export function analyzeMovementBiomechanics(
+  frames: FramePoseData[],
+  archetype: MovementArchetype,
+): BiomechanicsAnalysisResult {
+  const validFrames = frames.filter((f) => f.landmarks.length >= 29);
+  if (validFrames.length === 0) {
+    return { metrics: [], timelineSegments: [], reps: [] };
+  }
+
+  // 取中間影格判斷主視角側別
+  const midFrame = validFrames[Math.floor(validFrames.length / 2)];
+  const side = getDominantSide(midFrame.landmarks);
+  const idx = getSideIndices(side);
+
+  // 1. 自動切分有效動作次數（排除起槓前/放槓後 SETUP 片段）
+  const repBoundaries = segmentRepetitions(validFrames, archetype);
+
+  if (repBoundaries.length === 0) {
+    const fallback = runArchetypeAnalyzer(validFrames, archetype, idx);
+    return {
+      metrics: fallback.metrics,
+      timelineSegments: fallback.timelineSegments,
+      reps: [],
+    };
+  }
+
+  // 2. 收集所有屬於「有效次數 (Valid Reps)」的影格
+  const activeFrameSet = new Set<number>();
+  for (const rep of repBoundaries) {
+    for (let i = rep.startIndex; i <= rep.endIndex; i += 1) {
+      activeFrameSet.add(validFrames[i].frame);
+    }
+  }
+  const activeRepFrames = validFrames.filter((f) => activeFrameSet.has(f.frame));
+
+  // 3. 僅以有效次數內的影格計算整體生物力學指標（SETUP 不納入異常統計）
+  const overall = runArchetypeAnalyzer(
+    activeRepFrames.length > 0 ? activeRepFrames : validFrames,
+    archetype,
+    idx,
+  );
+
+  // 4. 逐次計算每次 Rep 的獨立指標，供右側面板按 Rep 切換檢視
+  const reps: RepSummary[] = repBoundaries.map((rep) => {
+    const repFrames = validFrames.slice(rep.startIndex, rep.endIndex + 1);
+    const repResult = runArchetypeAnalyzer(repFrames, archetype, idx);
+    return {
+      repNumber: rep.repNumber,
+      startFrame: rep.startFrame,
+      bottomFrame: rep.bottomFrame,
+      endFrame: rep.endFrame,
+      metrics: repResult.metrics,
+    };
+  });
+
+  // 5. 組合全片時間軸：非有效次數的起槓/調整/放槓片段標記為 SETUP（中性灰）
+  const fullFrameStatuses: Array<{
+    frame: number;
+    status: 'VALID' | 'WARNING' | 'INVALID' | 'SETUP';
+  }> = validFrames.map((f) => {
+    if (!activeFrameSet.has(f.frame)) {
+      return { frame: f.frame, status: 'SETUP' };
+    }
+    return {
+      frame: f.frame,
+      status: getStatusForFrameFromSegments(f.frame, overall.timelineSegments),
+    };
+  });
+
+  return {
+    metrics: overall.metrics,
+    timelineSegments: mergeTimelineSegments(fullFrameStatuses),
+    reps,
+  };
+}
+
 type SideIndices = ReturnType<typeof getSideIndices>;
 
 function analyzeSquat(
   frames: FramePoseData[],
   idx: SideIndices,
-): BiomechanicsAnalysisResult {
+): InternalArchetypeResult {
   const kneeAll: Array<{ frame: number; value: number }> = [];
   const kneeReliable: Array<{ frame: number; value: number }> = [];
   const torsoAll: Array<{ frame: number; value: number }> = [];
@@ -1392,7 +1879,7 @@ function analyzeSquat(
 function analyzeHinge(
   frames: FramePoseData[],
   idx: SideIndices,
-): BiomechanicsAnalysisResult {
+): InternalArchetypeResult {
   const hipAll: Array<{ frame: number; value: number }> = [];
   const hipReliable: Array<{ frame: number; value: number }> = [];
   const torsoAll: Array<{ frame: number; value: number }> = [];
@@ -1504,7 +1991,7 @@ function analyzeHinge(
 function analyzeHorizontalPush(
   frames: FramePoseData[],
   idx: SideIndices,
-): BiomechanicsAnalysisResult {
+): InternalArchetypeResult {
   const elbowAll: Array<{ frame: number; value: number }> = [];
   const elbowReliable: Array<{ frame: number; value: number }> = [];
   const shoulderAll: Array<{ frame: number; value: number }> = [];
@@ -1650,7 +2137,7 @@ function analyzeHorizontalPush(
 function analyzeVerticalPush(
   frames: FramePoseData[],
   idx: SideIndices,
-): BiomechanicsAnalysisResult {
+): InternalArchetypeResult {
   const elbowAll: Array<{ frame: number; value: number }> = [];
   const elbowReliable: Array<{ frame: number; value: number }> = [];
   const shoulderAll: Array<{ frame: number; value: number }> = [];
@@ -1780,7 +2267,7 @@ function analyzeVerticalPush(
 function analyzePull(
   frames: FramePoseData[],
   idx: SideIndices,
-): BiomechanicsAnalysisResult {
+): InternalArchetypeResult {
   const elbowAll: Array<{ frame: number; value: number }> = [];
   const elbowReliable: Array<{ frame: number; value: number }> = [];
   const shoulderAll: Array<{ frame: number; value: number }> = [];
@@ -1912,7 +2399,7 @@ function analyzePull(
 function analyzeIsolation(
   frames: FramePoseData[],
   idx: SideIndices,
-): BiomechanicsAnalysisResult {
+): InternalArchetypeResult {
   const elbowAll: Array<{ frame: number; value: number }> = [];
   const elbowReliable: Array<{ frame: number; value: number }> = [];
   const driftAll: Array<{ frame: number; value: number }> = [];
@@ -2032,7 +2519,7 @@ function analyzeIsolation(
 function analyzeCustom(
   frames: FramePoseData[],
   idx: SideIndices,
-): BiomechanicsAnalysisResult {
+): InternalArchetypeResult {
   const torsoAll: Array<{ frame: number; value: number }> = [];
   const torsoReliable: Array<{ frame: number; value: number }> = [];
   const kneeAll: Array<{ frame: number; value: number }> = [];

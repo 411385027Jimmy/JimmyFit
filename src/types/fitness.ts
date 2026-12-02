@@ -44,7 +44,15 @@ export interface BiomechanicalMetric {
 export interface TimelineSegment {
   startFrame: number;
   endFrame: number;
-  status: 'VALID' | 'WARNING' | 'INVALID';
+  status: 'VALID' | 'WARNING' | 'INVALID' | 'SETUP';
+}
+
+export interface RepSummary {
+  repNumber: number;
+  startFrame: number;
+  bottomFrame: number;
+  endFrame: number;
+  metrics: BiomechanicalMetric[];
 }
 
 export interface KeyframeScreenshot {

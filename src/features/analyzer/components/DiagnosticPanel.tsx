@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Play, Save } from 'lucide-react';
-import type { BiomechanicalMetric } from '../../../types/fitness';
+import type { BiomechanicalMetric, RepSummary } from '../../../types/fitness';
 
 export interface DiagnosticPanelProps {
   metrics: BiomechanicalMetric[];
+  reps?: RepSummary[];
+  selectedRep?: number | 'ALL';
+  onSelectRep?: (rep: number | 'ALL') => void;
   fps: number;
   currentFrame: number;
   isAnalyzing: boolean;
@@ -65,6 +68,9 @@ function getConfidenceLabel(confidence: BiomechanicalMetric['confidence']) {
 
 export function DiagnosticPanel({
   metrics,
+  reps = [],
+  selectedRep = 'ALL',
+  onSelectRep,
   fps,
   currentFrame,
   isAnalyzing,
@@ -96,6 +102,11 @@ export function DiagnosticPanel({
           </h3>
           {metrics.length > 0 && (
             <p className="text-xs text-zinc-400 mt-0.5">
+              {reps.length > 0 && selectedRep === 'ALL'
+                ? `共 ${reps.length} 下有效動作 · `
+                : selectedRep !== 'ALL'
+                  ? `第 ${selectedRep} 下 · `
+                  : ''}
               {optimalCount} 項標準
               {adjustCount > 0 ? ` · ${adjustCount} 項可優化` : ' · 表現優秀'}
             </p>
@@ -112,6 +123,37 @@ export function DiagnosticPanel({
           {isSaving ? '儲存中...' : '儲存報告'}
         </button>
       </div>
+
+      {/* Rep Selector Bar (Valid Reps Only, SETUP excluded) */}
+      {reps.length > 0 && onSelectRep && (
+        <div className="px-4 py-2.5 border-b border-white/10 bg-[#0F1115]/60 flex items-center gap-1.5 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => onSelectRep('ALL')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+              selectedRep === 'ALL'
+                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+            }`}
+          >
+            全部 ({reps.length} 下)
+          </button>
+          {reps.map((rep) => (
+            <button
+              key={rep.repNumber}
+              type="button"
+              onClick={() => onSelectRep(rep.repNumber)}
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+                selectedRep === rep.repNumber
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                  : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+              }`}
+            >
+              第 {rep.repNumber} 下
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Saved Confirmation */}
       {savedReportInfo && (

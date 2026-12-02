@@ -1,7 +1,7 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import {
   DEFAULT_EMA_ALPHA,
-  smoothPoseFrames,
+  postProcessPoseFrames,
   type FramePoseData,
   type PoseLandmark,
 } from '../../utils/biomechanics';
@@ -231,6 +231,6 @@ export async function analyzeVideoFrames(
     }
   }
 
-  const smoothedFrames = smoothPoseFrames(frames, DEFAULT_EMA_ALPHA);
-  return { fps, totalFrames, frames: smoothedFrames };
+  const processedFrames = postProcessPoseFrames(frames, DEFAULT_EMA_ALPHA);
+  return { fps, totalFrames, frames: processedFrames };
 }
