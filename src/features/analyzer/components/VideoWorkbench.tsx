@@ -46,6 +46,7 @@ export interface VideoWorkbenchProps {
   isPlaying: boolean;
   playbackRate: number;
   currentLandmarks: PoseLandmark[] | null;
+  currentWorldLandmarks?: PoseLandmark[] | null;
   timelineSegments: TimelineSegment[];
   evidenceFrames: number[];
   showSkeleton: boolean;
@@ -86,6 +87,7 @@ export function VideoWorkbench({
   isPlaying,
   playbackRate,
   currentLandmarks,
+  currentWorldLandmarks,
   timelineSegments,
   evidenceFrames,
   showSkeleton,
@@ -163,7 +165,11 @@ export function VideoWorkbench({
 
       const angleOverlays =
         showSkeleton && currentLandmarks
-          ? getFrameAngleOverlays(currentLandmarks, archetype)
+          ? getFrameAngleOverlays(
+              currentLandmarks,
+              archetype,
+              currentWorldLandmarks,
+            )
           : [];
 
       const allStrokes = activeStroke ? [...strokes, activeStroke] : strokes;
@@ -185,6 +191,7 @@ export function VideoWorkbench({
     videoRef,
     videoUrl,
     currentLandmarks,
+    currentWorldLandmarks,
     archetype,
     showSkeleton,
     strokes,

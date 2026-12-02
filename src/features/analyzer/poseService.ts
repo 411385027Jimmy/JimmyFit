@@ -1,5 +1,15 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
-import type { FramePoseData, PoseLandmark } from '../../utils/biomechanics';
+import {
+  DEFAULT_EMA_ALPHA,
+  smoothPoseFrames,
+  type FramePoseData,
+  type PoseLandmark,
+} from '../../utils/biomechanics';
+
+export interface SingleFramePoseResult {
+  landmarks: PoseLandmark[];
+  worldLandmarks?: PoseLandmark[];
+}
 
 const MEDIAPIPE_WASM_CDN =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm';
@@ -49,11 +59,11 @@ export async function getPoseLandmarker(): Promise<PoseLandmarker> {
 }
 
 /**
- * 對單一 `<video>` 當前影格執行 33 關鍵點骨架偵測
+ * 對單一 `<video>` 當前影格執行 33 關鍵點骨架偵測（同時回傳 2D 畫面座標與 3D 世界座標）
  */
 export async function detectPoseOnVideoFrame(
   video: HTMLVideoElement,
-): Promise<PoseLandmark[] | null> {
+): Promise<SingleFramePoseResult | null> {
   if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
     return null;
   }
@@ -65,12 +75,25 @@ export async function detectPoseOnVideoFrame(
     return null;
   }
 
-  return firstPose.map((lm) => ({
-    x: lm.x,
-    y: lm.y,
-    z: lm.z,
-    visibility: lm.visibility,
-  }));
+  const firstWorld = result.worldLandmarks?.[0];
+
+  return {
+    landmarks: firstPose.map((lm) => ({
+      x: lm.x,
+      y: lm.y,
+      z: lm.z,
+      visibility: lm.visibility,
+    })),
+    worldLandmarks:
+      firstWorld && firstWorld.length > 0
+        ? firstWorld.map((lm) => ({
+            x: lm.x,
+            y: lm.y,
+            z: lm.z,
+            visibility: lm.visibility,
+          }))
+        : undefined,
+  };
 }
 
 /**
@@ -168,6 +191,7 @@ export async function analyzeVideoFrames(
 
       const result = landmarker.detect(video);
       const firstPose = result.landmarks?.[0];
+      const firstWorld = result.worldLandmarks?.[0];
       if (firstPose && firstPose.length > 0) {
         frames.push({
           frame,
@@ -178,6 +202,15 @@ export async function analyzeVideoFrames(
             z: lm.z,
             visibility: lm.visibility,
           })),
+          worldLandmarks:
+            firstWorld && firstWorld.length > 0
+              ? firstWorld.map((lm) => ({
+                  x: lm.x,
+                  y: lm.y,
+                  z: lm.z,
+                  visibility: lm.visibility,
+                }))
+              : undefined,
         });
       }
 
@@ -198,5 +231,6 @@ export async function analyzeVideoFrames(
     }
   }
 
-  return { fps, totalFrames, frames };
+  const smoothedFrames = smoothPoseFrames(frames, DEFAULT_EMA_ALPHA);
+  return { fps, totalFrames, frames: smoothedFrames };
 }

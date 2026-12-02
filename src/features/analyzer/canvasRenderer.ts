@@ -1,4 +1,5 @@
 import {
+  MIN_LANDMARK_VISIBILITY,
   POSE_LANDMARKS,
   type AngleOverlay,
   type Point2D,
@@ -130,16 +131,19 @@ export function renderAnalyzerOverlay(
       const vis = Math.min(a.visibility ?? 0.8, b.visibility ?? 0.8);
       if (vis < 0.25) continue;
 
+      const isReliable = vis >= MIN_LANDMARK_VISIBILITY;
+
       ctx.beginPath();
+      ctx.setLineDash(isReliable ? [] : [5 * scale, 4 * scale]);
       ctx.moveTo(a.x * width, a.y * height);
       ctx.lineTo(b.x * width, b.y * height);
-      ctx.strokeStyle =
-        vis >= 0.55 ? 'rgba(34, 211, 238, 0.88)' : 'rgba(34, 211, 238, 0.38)';
-      ctx.lineWidth = 2.6 * scale;
-      ctx.shadowColor = 'rgba(34, 211, 238, 0.45)';
-      ctx.shadowBlur = 6 * scale;
+      ctx.strokeStyle = isReliable
+        ? 'rgba(16, 185, 129, 0.85)'
+        : 'rgba(148, 163, 184, 0.38)';
+      ctx.lineWidth = (isReliable ? 2.4 : 1.8) * scale;
       ctx.stroke();
     }
+    ctx.setLineDash([]);
     ctx.restore();
 
     // 1b. 量角器角度扇形弧線與度數標籤
@@ -157,20 +161,34 @@ export function renderAnalyzerOverlay(
 
       const cx = lm.x * width;
       const cy = lm.y * height;
+      const isReliable = vis >= MIN_LANDMARK_VISIBILITY;
 
-      ctx.beginPath();
-      ctx.arc(cx, cy, 4.8 * scale, 0, Math.PI * 2);
-      ctx.fillStyle = '#060913';
-      ctx.fill();
-      ctx.lineWidth = 2.2 * scale;
-      ctx.strokeStyle = vis >= 0.55 ? '#10b981' : 'rgba(16, 185, 129, 0.45)';
-      ctx.stroke();
+      if (isReliable) {
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.4 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f1115';
+        ctx.fill();
+        ctx.lineWidth = 2 * scale;
+        ctx.strokeStyle = '#10b981';
+        ctx.stroke();
 
-      ctx.beginPath();
-      ctx.arc(cx, cy, 1.9 * scale, 0, Math.PI * 2);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 1.7 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.setLineDash([3 * scale, 2.5 * scale]);
+        ctx.arc(cx, cy, 4.2 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 17, 21, 0.35)';
+        ctx.fill();
+        ctx.lineWidth = 1.6 * scale;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+        ctx.stroke();
+      }
     }
+    ctx.setLineDash([]);
     ctx.restore();
   }
 

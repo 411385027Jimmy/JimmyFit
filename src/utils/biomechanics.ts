@@ -57,8 +57,14 @@ export interface PoseLandmark extends Point2D {
 export interface FramePoseData {
   frame: number;
   timestamp: number;
+  /** 2D 歸一化影像座標（供 Canvas 繪製對齊影片畫面） */
   landmarks: PoseLandmark[];
+  /** MediaPipe 3D 真實世界座標（公尺，供無 2D 透視畸變的生物力學角度計算） */
+  worldLandmarks?: PoseLandmark[];
 }
+
+export const MIN_LANDMARK_VISIBILITY = 0.65;
+export const DEFAULT_EMA_ALPHA = 0.4;
 
 export interface AngleOverlay {
   id: string;
@@ -87,7 +93,7 @@ export const ARCHETYPE_LABELS: Record<MovementArchetype, string> = {
 };
 
 // ==========================================
-// 基礎 2D 向量與角度計算函式
+// 基礎 2D / 3D 向量、濾波與統計工具函式
 // ==========================================
 
 /**
@@ -117,9 +123,76 @@ export function calculateAngle2D(
 }
 
 /**
- * 計算線段 (bottom -> top) 相對於畫面垂直向上軸 (0, -1) 的偏角
- * 影像座標系 y 軸向下遞增，垂直向上為 (0, -1)
- * @returns 偏角，範圍 [0, 180]
+ * 計算三點構成的 3D 真實空間向量夾角（消除 2D 仰拍/斜拍透視畸變）
+ * @returns 角度值，範圍 [0, 180]
+ */
+export function calculateAngle3D(
+  a: PoseLandmark,
+  vertex: PoseLandmark,
+  c: PoseLandmark,
+): number {
+  const v1x = a.x - vertex.x;
+  const v1y = a.y - vertex.y;
+  const v1z = (a.z ?? 0) - (vertex.z ?? 0);
+  const v2x = c.x - vertex.x;
+  const v2y = c.y - vertex.y;
+  const v2z = (c.z ?? 0) - (vertex.z ?? 0);
+
+  const mag1 = Math.hypot(v1x, v1y, v1z);
+  const mag2 = Math.hypot(v2x, v2y, v2z);
+
+  if (mag1 < 1e-6 || mag2 < 1e-6) {
+    return 0;
+  }
+
+  const dot = v1x * v2x + v1y * v2y + v1z * v2z;
+  const cosTheta = Math.max(-1, Math.min(1, dot / (mag1 * mag2)));
+  return (Math.acos(cosTheta) * 180) / Math.PI;
+}
+
+/**
+ * 計算線段 (bottom -> top) 相對於垂直向上軸 (0, -1, 0) 的 3D 偏角
+ * MediaPipe 世界座標系與影像座標系皆為 +Y 朝下，故垂直向上軸為 (0, -1, 0)
+ */
+export function calculateVerticalDeviation3D(
+  top: PoseLandmark,
+  bottom: PoseLandmark,
+): number {
+  const vx = top.x - bottom.x;
+  const vy = top.y - bottom.y;
+  const vz = (top.z ?? 0) - (bottom.z ?? 0);
+  const mag = Math.hypot(vx, vy, vz);
+
+  if (mag < 1e-6) {
+    return 0;
+  }
+
+  const cosTheta = Math.max(-1, Math.min(1, -vy / mag));
+  return (Math.acos(cosTheta) * 180) / Math.PI;
+}
+
+/**
+ * 計算線段 (top -> bottom) 相對於垂直向下軸 (0, 1, 0) 的 3D 偏角
+ */
+export function calculateDownwardDeviation3D(
+  bottom: PoseLandmark,
+  top: PoseLandmark,
+): number {
+  const vx = bottom.x - top.x;
+  const vy = bottom.y - top.y;
+  const vz = (bottom.z ?? 0) - (top.z ?? 0);
+  const mag = Math.hypot(vx, vy, vz);
+
+  if (mag < 1e-6) {
+    return 0;
+  }
+
+  const cosTheta = Math.max(-1, Math.min(1, vy / mag));
+  return (Math.acos(cosTheta) * 180) / Math.PI;
+}
+
+/**
+ * 計算線段 (bottom -> top) 相對於畫面垂直向上軸 (0, -1) 的 2D 偏角
  */
 export function calculateVerticalDeviation(
   top: Point2D,
@@ -136,6 +209,161 @@ export function calculateVerticalDeviation(
   // 與垂直向上單位向量 (0, -1) 內積 = -vy
   const cosTheta = Math.max(-1, Math.min(1, -vy / mag));
   return (Math.acos(cosTheta) * 180) / Math.PI;
+}
+
+/**
+ * 對連續影格的 2D 與 3D 關鍵點套用指數移動平均 (EMA) 平滑濾波，消除單格抖動雜訊
+ * 保留原始 visibility 分數，確保低可信度遮擋偵測不受稀釋
+ */
+export function smoothPoseFrames(
+  frames: FramePoseData[],
+  alpha = DEFAULT_EMA_ALPHA,
+): FramePoseData[] {
+  if (frames.length <= 1) return frames;
+
+  const clampedAlpha = Math.max(0.05, Math.min(1, alpha));
+  const smoothed: FramePoseData[] = [];
+
+  const smoothArray = (
+    prev: PoseLandmark[],
+    curr: PoseLandmark[],
+  ): PoseLandmark[] => {
+    return curr.map((lm, i) => {
+      const prevLm = prev[i];
+      if (!prevLm) return { ...lm };
+      return {
+        x: clampedAlpha * lm.x + (1 - clampedAlpha) * prevLm.x,
+        y: clampedAlpha * lm.y + (1 - clampedAlpha) * prevLm.y,
+        z:
+          lm.z !== undefined && prevLm.z !== undefined
+            ? clampedAlpha * lm.z + (1 - clampedAlpha) * prevLm.z
+            : lm.z,
+        visibility: lm.visibility,
+      };
+    });
+  };
+
+  let prevLandmarks = frames[0].landmarks;
+  let prevWorld = frames[0].worldLandmarks;
+  smoothed.push({
+    ...frames[0],
+    landmarks: prevLandmarks.map((lm) => ({ ...lm })),
+    worldLandmarks: prevWorld?.map((lm) => ({ ...lm })),
+  });
+
+  for (let i = 1; i < frames.length; i += 1) {
+    const cur = frames[i];
+    const nextLandmarks =
+      cur.landmarks.length === prevLandmarks.length
+        ? smoothArray(prevLandmarks, cur.landmarks)
+        : cur.landmarks.map((lm) => ({ ...lm }));
+
+    let nextWorld: PoseLandmark[] | undefined;
+    if (cur.worldLandmarks && cur.worldLandmarks.length > 0) {
+      nextWorld =
+        prevWorld && cur.worldLandmarks.length === prevWorld.length
+          ? smoothArray(prevWorld, cur.worldLandmarks)
+          : cur.worldLandmarks.map((lm) => ({ ...lm }));
+    }
+
+    prevLandmarks = nextLandmarks;
+    if (nextWorld) {
+      prevWorld = nextWorld;
+    }
+
+    smoothed.push({
+      frame: cur.frame,
+      timestamp: cur.timestamp,
+      landmarks: nextLandmarks,
+      worldLandmarks: nextWorld,
+    });
+  }
+
+  return smoothed;
+}
+
+/**
+ * 檢查指定關節點是否全部達到最低可信度閾值 (預設 visibility >= 0.65)
+ */
+function areLandmarksReliable(
+  frame: FramePoseData,
+  indices: number[],
+  minVisibility = MIN_LANDMARK_VISIBILITY,
+): boolean {
+  for (const idx of indices) {
+    const vis =
+      frame.landmarks[idx]?.visibility ??
+      frame.worldLandmarks?.[idx]?.visibility ??
+      0;
+    if (vis < minVisibility) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * 取得計算用的關節座標（優先使用 MediaPipe 3D poseWorldLandmarks，無則降級至 2D landmarks）
+ */
+function getCalcLandmarks(frame: FramePoseData): {
+  points: PoseLandmark[];
+  is3D: boolean;
+} {
+  if (frame.worldLandmarks && frame.worldLandmarks.length >= 29) {
+    return { points: frame.worldLandmarks, is3D: true };
+  }
+  return { points: frame.landmarks, is3D: false };
+}
+
+function calcJointAngle(
+  points: PoseLandmark[],
+  is3D: boolean,
+  aIdx: number,
+  vIdx: number,
+  cIdx: number,
+): number {
+  return is3D
+    ? calculateAngle3D(points[aIdx], points[vIdx], points[cIdx])
+    : calculateAngle2D(points[aIdx], points[vIdx], points[cIdx]);
+}
+
+function calcVerticalAngle(
+  points: PoseLandmark[],
+  is3D: boolean,
+  topIdx: number,
+  bottomIdx: number,
+): number {
+  return is3D
+    ? calculateVerticalDeviation3D(points[topIdx], points[bottomIdx])
+    : calculateVerticalDeviation(points[topIdx], points[bottomIdx]);
+}
+
+/**
+ * 計算樣本陣列的第 P 百分位數（例如 P10 作為抗雜訊最小值、P90 作為抗雜訊最大值）
+ * 回傳百分位數值與最接近該數值的代表影格
+ */
+function getPercentileSample(
+  samples: Array<{ frame: number; value: number }>,
+  percentile: number,
+): { frame: number; value: number } {
+  if (samples.length === 0) {
+    return { frame: 0, value: 0 };
+  }
+  const sorted = [...samples].sort((a, b) => a.value - b.value);
+  const rank = (percentile / 100) * (sorted.length - 1);
+  const lowerIdx = Math.floor(rank);
+  const upperIdx = Math.ceil(rank);
+  const weight = rank - lowerIdx;
+  const value =
+    lowerIdx === upperIdx
+      ? sorted[lowerIdx].value
+      : sorted[lowerIdx].value * (1 - weight) + sorted[upperIdx].value * weight;
+
+  const nearestIdx = Math.round(rank);
+  return {
+    frame: sorted[nearestIdx].frame,
+    value,
+  };
 }
 
 /**
@@ -291,6 +519,7 @@ function pickRepresentativeFrames(
 export function getFrameAngleOverlays(
   landmarks: PoseLandmark[],
   archetype: MovementArchetype,
+  worldLandmarks?: PoseLandmark[] | null,
 ): AngleOverlay[] {
   if (landmarks.length < 29) return [];
 
@@ -303,6 +532,12 @@ export function getFrameAngleOverlays(
   const knee = landmarks[idx.knee];
   const ankle = landmarks[idx.ankle];
 
+  const use3D = Boolean(worldLandmarks && worldLandmarks.length >= 29);
+  const pts = use3D && worldLandmarks ? worldLandmarks : landmarks;
+
+  const isVisible = (indices: number[]) =>
+    indices.every((i) => (landmarks[i]?.visibility ?? 0) >= MIN_LANDMARK_VISIBILITY);
+
   const overlays: AngleOverlay[] = [];
 
   const verticalRefFromHip: Point2D = { x: hip.x, y: hip.y - 0.18 };
@@ -314,12 +549,12 @@ export function getFrameAngleOverlays(
 
   switch (archetype) {
     case 'SQUAT': {
-      const kneeAngle = calculateAngle2D(hip, knee, ankle);
-      const hipAngle = calculateAngle2D(shoulder, hip, knee);
-      const torsoLean = calculateVerticalDeviation(shoulder, hip);
+      const kneeAngle = calcJointAngle(pts, use3D, idx.hip, idx.knee, idx.ankle);
+      const hipAngle = calcJointAngle(pts, use3D, idx.shoulder, idx.hip, idx.knee);
+      const torsoLean = calcVerticalAngle(pts, use3D, idx.shoulder, idx.hip);
 
-      overlays.push(
-        {
+      if (isVisible([idx.hip, idx.knee, idx.ankle])) {
+        overlays.push({
           id: 'knee',
           label: `${idx.labelPrefix}膝`,
           vertex: knee,
@@ -327,14 +562,11 @@ export function getFrameAngleOverlays(
           pointB: ankle,
           angle: round1(kneeAngle),
           idealRange: [65, 105],
-          status:
-            kneeAngle < 60
-              ? 'ERROR'
-              : kneeAngle <= 105
-                ? 'OPTIMAL'
-                : 'OPTIMAL',
-        },
-        {
+          status: kneeAngle < 60 ? 'ERROR' : 'OPTIMAL',
+        });
+      }
+      if (isVisible([idx.shoulder, idx.hip])) {
+        overlays.push({
           id: 'torso',
           label: '軀幹前傾',
           vertex: hip,
@@ -343,8 +575,10 @@ export function getFrameAngleOverlays(
           angle: round1(torsoLean),
           idealRange: [0, 45],
           status: evaluateStatus(torsoLean, [0, 45], 10),
-        },
-        {
+        });
+      }
+      if (isVisible([idx.shoulder, idx.hip, idx.knee])) {
+        overlays.push({
           id: 'hip',
           label: `${idx.labelPrefix}髖`,
           vertex: hip,
@@ -353,18 +587,18 @@ export function getFrameAngleOverlays(
           angle: round1(hipAngle),
           idealRange: [55, 180],
           status: hipAngle < 45 ? 'WARNING' : 'OPTIMAL',
-        },
-      );
+        });
+      }
       break;
     }
 
     case 'HINGE': {
-      const hipAngle = calculateAngle2D(shoulder, hip, knee);
-      const torsoLean = calculateVerticalDeviation(shoulder, hip);
-      const kneeAngle = calculateAngle2D(hip, knee, ankle);
+      const hipAngle = calcJointAngle(pts, use3D, idx.shoulder, idx.hip, idx.knee);
+      const torsoLean = calcVerticalAngle(pts, use3D, idx.shoulder, idx.hip);
+      const kneeAngle = calcJointAngle(pts, use3D, idx.hip, idx.knee, idx.ankle);
 
-      overlays.push(
-        {
+      if (isVisible([idx.shoulder, idx.hip, idx.knee])) {
+        overlays.push({
           id: 'hip',
           label: `${idx.labelPrefix}髖鉸鏈`,
           vertex: hip,
@@ -373,8 +607,10 @@ export function getFrameAngleOverlays(
           angle: round1(hipAngle),
           idealRange: [65, 175],
           status: hipAngle < 55 ? 'ERROR' : 'OPTIMAL',
-        },
-        {
+        });
+      }
+      if (isVisible([idx.shoulder, idx.hip])) {
+        overlays.push({
           id: 'torso',
           label: '軀幹前傾',
           vertex: hip,
@@ -383,8 +619,10 @@ export function getFrameAngleOverlays(
           angle: round1(torsoLean),
           idealRange: [0, 82],
           status: evaluateStatus(torsoLean, [0, 82], 10),
-        },
-        {
+        });
+      }
+      if (isVisible([idx.hip, idx.knee, idx.ankle])) {
+        overlays.push({
           id: 'knee',
           label: `${idx.labelPrefix}膝鎖定`,
           vertex: knee,
@@ -393,38 +631,54 @@ export function getFrameAngleOverlays(
           angle: round1(kneeAngle),
           idealRange: [145, 180],
           status: evaluateStatus(kneeAngle, [145, 180], 12),
-        },
-      );
+        });
+      }
       break;
     }
 
     case 'HORIZONTAL_PUSH': {
-      const elbowAngle = calculateAngle2D(shoulder, elbow, wrist);
-      const shoulderAngle = calculateAngle2D(hip, shoulder, elbow);
-      const forearmDev = calculateVerticalDeviation(wrist, elbow);
+      const elbowAngle = calcJointAngle(
+        pts,
+        use3D,
+        idx.shoulder,
+        idx.elbow,
+        idx.wrist,
+      );
+      const shoulderAngle = calcJointAngle(
+        pts,
+        use3D,
+        idx.hip,
+        idx.shoulder,
+        idx.elbow,
+      );
+      const forearmDev = calcVerticalAngle(pts, use3D, idx.wrist, idx.elbow);
 
-      overlays.push(
-        {
+      if (isVisible([idx.shoulder, idx.elbow, idx.wrist])) {
+        overlays.push({
           id: 'elbow',
           label: `${idx.labelPrefix}手肘`,
           vertex: elbow,
           pointA: shoulder,
           pointB: wrist,
           angle: round1(elbowAngle),
-          idealRange: [70, 175],
-          status: elbowAngle < 60 ? 'WARNING' : 'OPTIMAL',
-        },
-        {
+          idealRange: [45, 85],
+          status: elbowAngle < 40 ? 'WARNING' : 'OPTIMAL',
+        });
+      }
+      if (isVisible([idx.hip, idx.shoulder, idx.elbow])) {
+        overlays.push({
           id: 'shoulder',
           label: `${idx.labelPrefix}肩外展`,
           vertex: shoulder,
           pointA: hip,
           pointB: elbow,
           angle: round1(shoulderAngle),
-          idealRange: [30, 70],
-          status: evaluateStatus(shoulderAngle, [30, 70], 12),
-        },
-        {
+          idealRange: [30, 75],
+          status: evaluateStatus(shoulderAngle, [30, 75], 12),
+        });
+      }
+      if (isVisible([idx.elbow, idx.wrist])) {
+        overlays.push({
           id: 'forearm',
           label: '前臂偏角',
           vertex: elbow,
@@ -433,18 +687,30 @@ export function getFrameAngleOverlays(
           angle: round1(forearmDev),
           idealRange: [0, 20],
           status: evaluateStatus(forearmDev, [0, 20], 10),
-        },
-      );
+        });
+      }
       break;
     }
 
     case 'VERTICAL_PUSH': {
-      const elbowAngle = calculateAngle2D(shoulder, elbow, wrist);
-      const shoulderAngle = calculateAngle2D(hip, shoulder, elbow);
-      const torsoLean = calculateVerticalDeviation(shoulder, hip);
+      const elbowAngle = calcJointAngle(
+        pts,
+        use3D,
+        idx.shoulder,
+        idx.elbow,
+        idx.wrist,
+      );
+      const shoulderAngle = calcJointAngle(
+        pts,
+        use3D,
+        idx.hip,
+        idx.shoulder,
+        idx.elbow,
+      );
+      const torsoLean = calcVerticalAngle(pts, use3D, idx.shoulder, idx.hip);
 
-      overlays.push(
-        {
+      if (isVisible([idx.shoulder, idx.elbow, idx.wrist])) {
+        overlays.push({
           id: 'elbow',
           label: `${idx.labelPrefix}手肘`,
           vertex: elbow,
@@ -453,8 +719,10 @@ export function getFrameAngleOverlays(
           angle: round1(elbowAngle),
           idealRange: [65, 180],
           status: 'OPTIMAL',
-        },
-        {
+        });
+      }
+      if (isVisible([idx.hip, idx.shoulder, idx.elbow])) {
+        overlays.push({
           id: 'shoulder',
           label: `${idx.labelPrefix}肩屈`,
           vertex: shoulder,
@@ -463,8 +731,10 @@ export function getFrameAngleOverlays(
           angle: round1(shoulderAngle),
           idealRange: [40, 180],
           status: 'OPTIMAL',
-        },
-        {
+        });
+      }
+      if (isVisible([idx.shoulder, idx.hip])) {
+        overlays.push({
           id: 'torso',
           label: '軀幹後仰',
           vertex: hip,
@@ -473,18 +743,30 @@ export function getFrameAngleOverlays(
           angle: round1(torsoLean),
           idealRange: [0, 15],
           status: evaluateStatus(torsoLean, [0, 15], 8),
-        },
-      );
+        });
+      }
       break;
     }
 
     case 'PULL': {
-      const elbowAngle = calculateAngle2D(shoulder, elbow, wrist);
-      const shoulderAngle = calculateAngle2D(hip, shoulder, elbow);
-      const torsoSwing = calculateVerticalDeviation(shoulder, hip);
+      const elbowAngle = calcJointAngle(
+        pts,
+        use3D,
+        idx.shoulder,
+        idx.elbow,
+        idx.wrist,
+      );
+      const shoulderAngle = calcJointAngle(
+        pts,
+        use3D,
+        idx.hip,
+        idx.shoulder,
+        idx.elbow,
+      );
+      const torsoSwing = calcVerticalAngle(pts, use3D, idx.shoulder, idx.hip);
 
-      overlays.push(
-        {
+      if (isVisible([idx.shoulder, idx.elbow, idx.wrist])) {
+        overlays.push({
           id: 'elbow',
           label: `${idx.labelPrefix}手肘`,
           vertex: elbow,
@@ -493,8 +775,10 @@ export function getFrameAngleOverlays(
           angle: round1(elbowAngle),
           idealRange: [35, 175],
           status: 'OPTIMAL',
-        },
-        {
+        });
+      }
+      if (isVisible([idx.hip, idx.shoulder, idx.elbow])) {
+        overlays.push({
           id: 'shoulder',
           label: `${idx.labelPrefix}肩角`,
           vertex: shoulder,
@@ -503,8 +787,10 @@ export function getFrameAngleOverlays(
           angle: round1(shoulderAngle),
           idealRange: [20, 170],
           status: 'OPTIMAL',
-        },
-        {
+        });
+      }
+      if (isVisible([idx.shoulder, idx.hip])) {
+        overlays.push({
           id: 'torso',
           label: '軀幹擺動',
           vertex: hip,
@@ -513,22 +799,25 @@ export function getFrameAngleOverlays(
           angle: round1(torsoSwing),
           idealRange: [0, 22],
           status: evaluateStatus(torsoSwing, [0, 22], 10),
-        },
-      );
+        });
+      }
       break;
     }
 
     case 'ISOLATION': {
-      const elbowAngle = calculateAngle2D(shoulder, elbow, wrist);
-      // 大臂相對於垂直向下的偏移角
-      const upperArmDrift = calculateAngle2D(
-        verticalRefFromShoulder,
-        shoulder,
-        elbow,
+      const elbowAngle = calcJointAngle(
+        pts,
+        use3D,
+        idx.shoulder,
+        idx.elbow,
+        idx.wrist,
       );
+      const upperArmDrift = use3D
+        ? calculateDownwardDeviation3D(pts[idx.elbow], pts[idx.shoulder])
+        : calculateAngle2D(verticalRefFromShoulder, shoulder, elbow);
 
-      overlays.push(
-        {
+      if (isVisible([idx.shoulder, idx.elbow, idx.wrist])) {
+        overlays.push({
           id: 'elbow',
           label: `${idx.labelPrefix}屈肘`,
           vertex: elbow,
@@ -537,8 +826,10 @@ export function getFrameAngleOverlays(
           angle: round1(elbowAngle),
           idealRange: [30, 175],
           status: 'OPTIMAL',
-        },
-        {
+        });
+      }
+      if (isVisible([idx.shoulder, idx.elbow])) {
+        overlays.push({
           id: 'upperArm',
           label: '大臂擺動',
           vertex: shoulder,
@@ -547,19 +838,25 @@ export function getFrameAngleOverlays(
           angle: round1(upperArmDrift),
           idealRange: [0, 22],
           status: evaluateStatus(upperArmDrift, [0, 22], 10),
-        },
-      );
+        });
+      }
       break;
     }
 
     case 'CUSTOM':
     default: {
-      const kneeAngle = calculateAngle2D(hip, knee, ankle);
-      const elbowAngle = calculateAngle2D(shoulder, elbow, wrist);
-      const torsoLean = calculateVerticalDeviation(shoulder, hip);
+      const kneeAngle = calcJointAngle(pts, use3D, idx.hip, idx.knee, idx.ankle);
+      const elbowAngle = calcJointAngle(
+        pts,
+        use3D,
+        idx.shoulder,
+        idx.elbow,
+        idx.wrist,
+      );
+      const torsoLean = calcVerticalAngle(pts, use3D, idx.shoulder, idx.hip);
 
-      overlays.push(
-        {
+      if (isVisible([idx.shoulder, idx.hip])) {
+        overlays.push({
           id: 'torso',
           label: '軀幹偏角',
           vertex: hip,
@@ -568,8 +865,10 @@ export function getFrameAngleOverlays(
           angle: round1(torsoLean),
           idealRange: [0, 35],
           status: evaluateStatus(torsoLean, [0, 35], 12),
-        },
-        {
+        });
+      }
+      if (isVisible([idx.hip, idx.knee, idx.ankle])) {
+        overlays.push({
           id: 'knee',
           label: `${idx.labelPrefix}膝`,
           vertex: knee,
@@ -578,8 +877,10 @@ export function getFrameAngleOverlays(
           angle: round1(kneeAngle),
           idealRange: [60, 180],
           status: 'OPTIMAL',
-        },
-        {
+        });
+      }
+      if (isVisible([idx.shoulder, idx.elbow, idx.wrist])) {
+        overlays.push({
           id: 'elbow',
           label: `${idx.labelPrefix}肘`,
           vertex: elbow,
@@ -588,8 +889,8 @@ export function getFrameAngleOverlays(
           angle: round1(elbowAngle),
           idealRange: [35, 180],
           status: 'OPTIMAL',
-        },
-      );
+        });
+      }
       break;
     }
   }
@@ -676,51 +977,81 @@ function analyzeSquat(
   frames: FramePoseData[],
   idx: SideIndices,
 ): BiomechanicsAnalysisResult {
-  const kneeSamples: Array<{ frame: number; value: number }> = [];
-  const torsoSamples: Array<{ frame: number; value: number }> = [];
-  const hipSamples: Array<{ frame: number; value: number }> = [];
-  const symSamples: Array<{ frame: number; value: number }> = [];
+  const kneeAll: Array<{ frame: number; value: number }> = [];
+  const kneeReliable: Array<{ frame: number; value: number }> = [];
+  const torsoAll: Array<{ frame: number; value: number }> = [];
+  const torsoReliable: Array<{ frame: number; value: number }> = [];
+  const hipAll: Array<{ frame: number; value: number }> = [];
+  const hipReliable: Array<{ frame: number; value: number }> = [];
+  const symAll: Array<{ frame: number; value: number }> = [];
+  const symReliable: Array<{ frame: number; value: number }> = [];
   const frameStatuses: Array<{
     frame: number;
     status: 'VALID' | 'WARNING' | 'INVALID';
   }> = [];
 
   for (const f of frames) {
-    const lm = f.landmarks;
-    const knee = calculateAngle2D(lm[idx.hip], lm[idx.knee], lm[idx.ankle]);
-    const hip = calculateAngle2D(lm[idx.shoulder], lm[idx.hip], lm[idx.knee]);
-    const torso = calculateVerticalDeviation(lm[idx.shoulder], lm[idx.hip]);
+    const { points, is3D } = getCalcLandmarks(f);
+    const knee = calcJointAngle(points, is3D, idx.hip, idx.knee, idx.ankle);
+    const hip = calcJointAngle(points, is3D, idx.shoulder, idx.hip, idx.knee);
+    const torso = calcVerticalAngle(points, is3D, idx.shoulder, idx.hip);
 
-    const leftKnee = calculateAngle2D(
-      lm[POSE_LANDMARKS.LEFT_HIP],
-      lm[POSE_LANDMARKS.LEFT_KNEE],
-      lm[POSE_LANDMARKS.LEFT_ANKLE],
+    const leftKnee = calcJointAngle(
+      points,
+      is3D,
+      POSE_LANDMARKS.LEFT_HIP,
+      POSE_LANDMARKS.LEFT_KNEE,
+      POSE_LANDMARKS.LEFT_ANKLE,
     );
-    const rightKnee = calculateAngle2D(
-      lm[POSE_LANDMARKS.RIGHT_HIP],
-      lm[POSE_LANDMARKS.RIGHT_KNEE],
-      lm[POSE_LANDMARKS.RIGHT_ANKLE],
+    const rightKnee = calcJointAngle(
+      points,
+      is3D,
+      POSE_LANDMARKS.RIGHT_HIP,
+      POSE_LANDMARKS.RIGHT_KNEE,
+      POSE_LANDMARKS.RIGHT_ANKLE,
     );
     const symDiff = Math.abs(leftKnee - rightKnee);
 
-    kneeSamples.push({ frame: f.frame, value: knee });
-    torsoSamples.push({ frame: f.frame, value: torso });
-    hipSamples.push({ frame: f.frame, value: hip });
-    symSamples.push({ frame: f.frame, value: symDiff });
+    const kneeOk = areLandmarksReliable(f, [idx.hip, idx.knee, idx.ankle]);
+    const torsoOk = areLandmarksReliable(f, [idx.shoulder, idx.hip]);
+    const hipOk = areLandmarksReliable(f, [idx.shoulder, idx.hip, idx.knee]);
+    const symOk = areLandmarksReliable(f, [
+      POSE_LANDMARKS.LEFT_HIP,
+      POSE_LANDMARKS.LEFT_KNEE,
+      POSE_LANDMARKS.LEFT_ANKLE,
+      POSE_LANDMARKS.RIGHT_HIP,
+      POSE_LANDMARKS.RIGHT_KNEE,
+      POSE_LANDMARKS.RIGHT_ANKLE,
+    ]);
+
+    kneeAll.push({ frame: f.frame, value: knee });
+    if (kneeOk) kneeReliable.push({ frame: f.frame, value: knee });
+
+    torsoAll.push({ frame: f.frame, value: torso });
+    if (torsoOk) torsoReliable.push({ frame: f.frame, value: torso });
+
+    hipAll.push({ frame: f.frame, value: hip });
+    if (hipOk) hipReliable.push({ frame: f.frame, value: hip });
+
+    symAll.push({ frame: f.frame, value: symDiff });
+    if (symOk) symReliable.push({ frame: f.frame, value: symDiff });
 
     let status: 'VALID' | 'WARNING' | 'INVALID' = 'VALID';
-    if (torso > 55 || knee < 55) {
+    if ((torsoOk && torso > 55) || (kneeOk && knee < 55)) {
       status = 'INVALID';
-    } else if (torso > 45 || symDiff > 15) {
+    } else if ((torsoOk && torso > 45) || (symOk && symDiff > 15)) {
       status = 'WARNING';
     }
     frameStatuses.push({ frame: f.frame, status });
   }
 
-  // 1. 最低點膝關節夾角（評估深蹲深度）
-  const minKneeSample = kneeSamples.reduce((best, cur) =>
-    cur.value < best.value ? cur : best,
-  );
+  const kneeSamples = kneeReliable.length > 0 ? kneeReliable : kneeAll;
+  const torsoSamples = torsoReliable.length > 0 ? torsoReliable : torsoAll;
+  const hipSamples = hipReliable.length > 0 ? hipReliable : hipAll;
+  const symSamples = symReliable.length > 0 ? symReliable : symAll;
+
+  // 1. 最低點膝關節夾角（使用 P10 過濾單格異常值）
+  const minKneeSample = getPercentileSample(kneeSamples, 10);
   const kneeIdeal: [number, number] = [65, 100];
   const kneeAbnormal = kneeSamples
     .filter((s) => s.value < kneeIdeal[0] || s.value <= minKneeSample.value + 8)
@@ -732,10 +1063,8 @@ function analyzeSquat(
           : Math.max(1, 120 - s.value),
     }));
 
-  // 2. 軀幹前傾角（取最大值）
-  const maxTorsoSample = torsoSamples.reduce((best, cur) =>
-    cur.value > best.value ? cur : best,
-  );
+  // 2. 軀幹前傾角（使用 P90 過濾單格異常值）
+  const maxTorsoSample = getPercentileSample(torsoSamples, 90);
   const torsoIdeal: [number, number] = [15, 45];
   const torsoAbnormal = torsoSamples
     .filter((s) => s.value > torsoIdeal[1] || s.value < torsoIdeal[0] - 5)
@@ -747,10 +1076,8 @@ function analyzeSquat(
           : torsoIdeal[0] - s.value,
     }));
 
-  // 3. 髖關節折疊角（取最小值）
-  const minHipSample = hipSamples.reduce((best, cur) =>
-    cur.value < best.value ? cur : best,
-  );
+  // 3. 髖關節折疊角（使用 P10）
+  const minHipSample = getPercentileSample(hipSamples, 10);
   const hipIdeal: [number, number] = [55, 95];
   const hipAbnormal = hipSamples
     .filter((s) => s.value < hipIdeal[0] || s.value <= minHipSample.value + 6)
@@ -775,7 +1102,7 @@ function analyzeSquat(
       value: round1(minKneeSample.value),
       unit: '°',
       idealRange: kneeIdeal,
-      formulaDesc: '∠Hip-Knee-Ankle 全程最小值（≤100° 達平行深度）',
+      formulaDesc: '3D ∠Hip-Knee-Ankle P10 最低點（≤100° 達平行深度）',
       confidence: computeConfidence(frames, [idx.hip, idx.knee, idx.ankle]),
       status: evaluateStatus(minKneeSample.value, kneeIdeal, 12),
       evidenceFrames: pickRepresentativeFrames(
@@ -790,7 +1117,7 @@ function analyzeSquat(
       value: round1(maxTorsoSample.value),
       unit: '°',
       idealRange: torsoIdeal,
-      formulaDesc: '∠(Hip→Shoulder, 垂直向上軸) 全程最大值',
+      formulaDesc: '3D ∠(Hip→Shoulder, 垂直向上軸) P90 最大前傾',
       confidence: computeConfidence(frames, [idx.shoulder, idx.hip]),
       status: evaluateStatus(maxTorsoSample.value, torsoIdeal, 10),
       evidenceFrames: pickRepresentativeFrames(
@@ -805,7 +1132,7 @@ function analyzeSquat(
       value: round1(minHipSample.value),
       unit: '°',
       idealRange: hipIdeal,
-      formulaDesc: '∠Shoulder-Hip-Knee 波谷最低點夾角',
+      formulaDesc: '3D ∠Shoulder-Hip-Knee P10 最低點折疊夾角',
       confidence: computeConfidence(frames, [idx.shoulder, idx.hip, idx.knee]),
       status: evaluateStatus(minHipSample.value, hipIdeal, 12),
       evidenceFrames: pickRepresentativeFrames(
@@ -820,7 +1147,7 @@ function analyzeSquat(
       value: round1(avgSym),
       unit: '°',
       idealRange: symIdeal,
-      formulaDesc: 'mean(|∠左膝 - ∠右膝|) 雙側協調性檢查',
+      formulaDesc: 'mean(|∠左膝 - ∠右膝|) 雙側 3D 協調性檢查',
       confidence: computeConfidence(frames, [
         POSE_LANDMARKS.LEFT_KNEE,
         POSE_LANDMARKS.RIGHT_KNEE,
@@ -840,36 +1167,52 @@ function analyzeHinge(
   frames: FramePoseData[],
   idx: SideIndices,
 ): BiomechanicsAnalysisResult {
-  const hipSamples: Array<{ frame: number; value: number }> = [];
-  const torsoSamples: Array<{ frame: number; value: number }> = [];
-  const kneeSamples: Array<{ frame: number; value: number }> = [];
+  const hipAll: Array<{ frame: number; value: number }> = [];
+  const hipReliable: Array<{ frame: number; value: number }> = [];
+  const torsoAll: Array<{ frame: number; value: number }> = [];
+  const torsoReliable: Array<{ frame: number; value: number }> = [];
+  const kneeAll: Array<{ frame: number; value: number }> = [];
+  const kneeReliable: Array<{ frame: number; value: number }> = [];
   const frameStatuses: Array<{
     frame: number;
     status: 'VALID' | 'WARNING' | 'INVALID';
   }> = [];
 
   for (const f of frames) {
-    const lm = f.landmarks;
-    const hip = calculateAngle2D(lm[idx.shoulder], lm[idx.hip], lm[idx.knee]);
-    const torso = calculateVerticalDeviation(lm[idx.shoulder], lm[idx.hip]);
-    const knee = calculateAngle2D(lm[idx.hip], lm[idx.knee], lm[idx.ankle]);
+    const { points, is3D } = getCalcLandmarks(f);
+    const hip = calcJointAngle(points, is3D, idx.shoulder, idx.hip, idx.knee);
+    const torso = calcVerticalAngle(points, is3D, idx.shoulder, idx.hip);
+    const knee = calcJointAngle(points, is3D, idx.hip, idx.knee, idx.ankle);
 
-    hipSamples.push({ frame: f.frame, value: hip });
-    torsoSamples.push({ frame: f.frame, value: torso });
-    kneeSamples.push({ frame: f.frame, value: knee });
+    const hipOk = areLandmarksReliable(f, [idx.shoulder, idx.hip, idx.knee]);
+    const torsoOk = areLandmarksReliable(f, [idx.shoulder, idx.hip]);
+    const kneeOk = areLandmarksReliable(f, [idx.hip, idx.knee, idx.ankle]);
+
+    hipAll.push({ frame: f.frame, value: hip });
+    if (hipOk) hipReliable.push({ frame: f.frame, value: hip });
+
+    torsoAll.push({ frame: f.frame, value: torso });
+    if (torsoOk) torsoReliable.push({ frame: f.frame, value: torso });
+
+    kneeAll.push({ frame: f.frame, value: knee });
+    if (kneeOk) kneeReliable.push({ frame: f.frame, value: knee });
 
     let status: 'VALID' | 'WARNING' | 'INVALID' = 'VALID';
-    if (torso > 92 || knee < 125) {
+    if ((torsoOk && torso > 92) || (kneeOk && knee < 125)) {
       status = 'INVALID';
-    } else if (torso > 82 || knee < 145) {
+    } else if ((torsoOk && torso > 82) || (kneeOk && knee < 145)) {
       status = 'WARNING';
     }
     frameStatuses.push({ frame: f.frame, status });
   }
 
-  const minHip = hipSamples.reduce((b, c) => (c.value < b.value ? c : b));
-  const maxTorso = torsoSamples.reduce((b, c) => (c.value > b.value ? c : b));
-  const minKnee = kneeSamples.reduce((b, c) => (c.value < b.value ? c : b));
+  const hipSamples = hipReliable.length > 0 ? hipReliable : hipAll;
+  const torsoSamples = torsoReliable.length > 0 ? torsoReliable : torsoAll;
+  const kneeSamples = kneeReliable.length > 0 ? kneeReliable : kneeAll;
+
+  const minHip = getPercentileSample(hipSamples, 10);
+  const maxTorso = getPercentileSample(torsoSamples, 90);
+  const minKnee = getPercentileSample(kneeSamples, 10);
 
   const hipIdeal: [number, number] = [65, 110];
   const torsoIdeal: [number, number] = [45, 82];
@@ -882,7 +1225,7 @@ function analyzeHinge(
       value: round1(minHip.value),
       unit: '°',
       idealRange: hipIdeal,
-      formulaDesc: '∠Shoulder-Hip-Knee 離心底端最小值',
+      formulaDesc: '3D ∠Shoulder-Hip-Knee P10 離心底端折疊角',
       confidence: computeConfidence(frames, [idx.shoulder, idx.hip, idx.knee]),
       status: evaluateStatus(minHip.value, hipIdeal, 12),
       evidenceFrames: pickRepresentativeFrames(
@@ -900,7 +1243,7 @@ function analyzeHinge(
       value: round1(maxTorso.value),
       unit: '°',
       idealRange: torsoIdeal,
-      formulaDesc: '∠(Hip→Shoulder, 垂直向上軸) 硬舉下放最大前傾',
+      formulaDesc: '3D ∠(Hip→Shoulder, 垂直向上軸) P90 最大前傾',
       confidence: computeConfidence(frames, [idx.shoulder, idx.hip]),
       status: evaluateStatus(maxTorso.value, torsoIdeal, 10),
       evidenceFrames: pickRepresentativeFrames(
@@ -915,7 +1258,7 @@ function analyzeHinge(
       value: round1(minKnee.value),
       unit: '°',
       idealRange: kneeIdeal,
-      formulaDesc: '∠Hip-Knee-Ankle 全程最小值（避免膝過度彎曲深蹲化）',
+      formulaDesc: '3D ∠Hip-Knee-Ankle P10 最小值（避免膝過度彎曲深蹲化）',
       confidence: computeConfidence(frames, [idx.hip, idx.knee, idx.ankle]),
       status: evaluateStatus(minKnee.value, kneeIdeal, 12),
       evidenceFrames: pickRepresentativeFrames(
@@ -936,51 +1279,81 @@ function analyzeHorizontalPush(
   frames: FramePoseData[],
   idx: SideIndices,
 ): BiomechanicsAnalysisResult {
-  const elbowSamples: Array<{ frame: number; value: number }> = [];
-  const shoulderSamples: Array<{ frame: number; value: number }> = [];
-  const forearmSamples: Array<{ frame: number; value: number }> = [];
+  const elbowAll: Array<{ frame: number; value: number }> = [];
+  const elbowReliable: Array<{ frame: number; value: number }> = [];
+  const shoulderAll: Array<{ frame: number; value: number }> = [];
+  const shoulderReliable: Array<{ frame: number; value: number }> = [];
+  const forearmAll: Array<{ frame: number; value: number }> = [];
+  const forearmReliable: Array<{ frame: number; value: number }> = [];
   const frameStatuses: Array<{
     frame: number;
     status: 'VALID' | 'WARNING' | 'INVALID';
   }> = [];
 
   for (const f of frames) {
-    const lm = f.landmarks;
-    const elbow = calculateAngle2D(
-      lm[idx.shoulder],
-      lm[idx.elbow],
-      lm[idx.wrist],
+    const { points, is3D } = getCalcLandmarks(f);
+    const elbow = calcJointAngle(
+      points,
+      is3D,
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
     );
-    const shoulder = calculateAngle2D(
-      lm[idx.hip],
-      lm[idx.shoulder],
-      lm[idx.elbow],
+    const shoulder = calcJointAngle(
+      points,
+      is3D,
+      idx.hip,
+      idx.shoulder,
+      idx.elbow,
     );
-    const forearmDev = calculateVerticalDeviation(lm[idx.wrist], lm[idx.elbow]);
+    const forearmDev = calcVerticalAngle(points, is3D, idx.wrist, idx.elbow);
 
-    elbowSamples.push({ frame: f.frame, value: elbow });
-    shoulderSamples.push({ frame: f.frame, value: shoulder });
-    forearmSamples.push({ frame: f.frame, value: forearmDev });
+    const elbowOk = areLandmarksReliable(f, [
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
+    ]);
+    const shoulderOk = areLandmarksReliable(f, [
+      idx.hip,
+      idx.shoulder,
+      idx.elbow,
+    ]);
+    const forearmOk = areLandmarksReliable(f, [idx.elbow, idx.wrist]);
+
+    elbowAll.push({ frame: f.frame, value: elbow });
+    if (elbowOk) elbowReliable.push({ frame: f.frame, value: elbow });
+
+    shoulderAll.push({ frame: f.frame, value: shoulder });
+    if (shoulderOk) shoulderReliable.push({ frame: f.frame, value: shoulder });
+
+    forearmAll.push({ frame: f.frame, value: forearmDev });
+    if (forearmOk) forearmReliable.push({ frame: f.frame, value: forearmDev });
 
     let status: 'VALID' | 'WARNING' | 'INVALID' = 'VALID';
-    if (shoulder > 80 || forearmDev > 30) {
+    if ((shoulderOk && shoulder > 85) || (forearmOk && forearmDev > 30)) {
       status = 'INVALID';
-    } else if (shoulder > 68 || forearmDev > 20) {
+    } else if ((shoulderOk && shoulder > 75) || (forearmOk && forearmDev > 20)) {
       status = 'WARNING';
     }
     frameStatuses.push({ frame: f.frame, status });
   }
 
-  const minElbow = elbowSamples.reduce((b, c) => (c.value < b.value ? c : b));
-  const maxShoulder = shoulderSamples.reduce((b, c) =>
-    c.value > b.value ? c : b,
-  );
+  const elbowSamples = elbowReliable.length > 0 ? elbowReliable : elbowAll;
+  const shoulderSamples =
+    shoulderReliable.length > 0 ? shoulderReliable : shoulderAll;
+  const forearmSamples =
+    forearmReliable.length > 0 ? forearmReliable : forearmAll;
+
+  // P10 / P90 過濾遮擋單格異常值
+  const minElbow = getPercentileSample(elbowSamples, 10);
+  const maxShoulder = getPercentileSample(shoulderSamples, 90);
   const avgForearm =
     forearmSamples.reduce((sum, s) => sum + s.value, 0) / forearmSamples.length;
 
-  const elbowIdeal: [number, number] = [70, 100];
-  const shoulderIdeal: [number, number] = [35, 65];
-  const forearmIdeal: [number, number] = [0, 18];
+  // 校準後臥推（水平推）理想範圍
+  const elbowIdeal: [number, number] = [45, 85];
+  const shoulderIdeal: [number, number] = [30, 75];
+  const forearmIdeal: [number, number] = [0, 20];
 
   const metrics: BiomechanicalMetric[] = [
     {
@@ -989,7 +1362,7 @@ function analyzeHorizontalPush(
       value: round1(minElbow.value),
       unit: '°',
       idealRange: elbowIdeal,
-      formulaDesc: '∠Shoulder-Elbow-Wrist 離心最低點活動度',
+      formulaDesc: '3D ∠Shoulder-Elbow-Wrist P10 離心最低點夾角',
       confidence: computeConfidence(frames, [
         idx.shoulder,
         idx.elbow,
@@ -1010,7 +1383,7 @@ function analyzeHorizontalPush(
       value: round1(maxShoulder.value),
       unit: '°',
       idealRange: shoulderIdeal,
-      formulaDesc: '∠Hip-Shoulder-Elbow 最大值（>75° 易造成肩峰夾擠）',
+      formulaDesc: '3D ∠Hip-Shoulder-Elbow P90 最大外展角（>75° 易增加肩關節壓力）',
       confidence: computeConfidence(frames, [idx.hip, idx.shoulder, idx.elbow]),
       status: evaluateStatus(maxShoulder.value, shoulderIdeal, 12),
       evidenceFrames: pickRepresentativeFrames(
@@ -1028,7 +1401,7 @@ function analyzeHorizontalPush(
       value: round1(avgForearm),
       unit: '°',
       idealRange: forearmIdeal,
-      formulaDesc: 'mean(∠(Elbow→Wrist, 垂直軸)) 檢查腕肘對齊',
+      formulaDesc: '3D mean(∠(Elbow→Wrist, 垂直軸)) 檢查腕肘對齊',
       confidence: computeConfidence(frames, [idx.elbow, idx.wrist]),
       status: evaluateStatus(avgForearm, forearmIdeal, 10),
       evidenceFrames: pickRepresentativeFrames(
@@ -1052,46 +1425,73 @@ function analyzeVerticalPush(
   frames: FramePoseData[],
   idx: SideIndices,
 ): BiomechanicsAnalysisResult {
-  const elbowSamples: Array<{ frame: number; value: number }> = [];
-  const shoulderSamples: Array<{ frame: number; value: number }> = [];
-  const torsoSamples: Array<{ frame: number; value: number }> = [];
+  const elbowAll: Array<{ frame: number; value: number }> = [];
+  const elbowReliable: Array<{ frame: number; value: number }> = [];
+  const shoulderAll: Array<{ frame: number; value: number }> = [];
+  const shoulderReliable: Array<{ frame: number; value: number }> = [];
+  const torsoAll: Array<{ frame: number; value: number }> = [];
+  const torsoReliable: Array<{ frame: number; value: number }> = [];
   const frameStatuses: Array<{
     frame: number;
     status: 'VALID' | 'WARNING' | 'INVALID';
   }> = [];
 
   for (const f of frames) {
-    const lm = f.landmarks;
-    const elbow = calculateAngle2D(
-      lm[idx.shoulder],
-      lm[idx.elbow],
-      lm[idx.wrist],
+    const { points, is3D } = getCalcLandmarks(f);
+    const elbow = calcJointAngle(
+      points,
+      is3D,
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
     );
-    const shoulder = calculateAngle2D(
-      lm[idx.hip],
-      lm[idx.shoulder],
-      lm[idx.elbow],
+    const shoulder = calcJointAngle(
+      points,
+      is3D,
+      idx.hip,
+      idx.shoulder,
+      idx.elbow,
     );
-    const torso = calculateVerticalDeviation(lm[idx.shoulder], lm[idx.hip]);
+    const torso = calcVerticalAngle(points, is3D, idx.shoulder, idx.hip);
 
-    elbowSamples.push({ frame: f.frame, value: elbow });
-    shoulderSamples.push({ frame: f.frame, value: shoulder });
-    torsoSamples.push({ frame: f.frame, value: torso });
+    const elbowOk = areLandmarksReliable(f, [
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
+    ]);
+    const shoulderOk = areLandmarksReliable(f, [
+      idx.hip,
+      idx.shoulder,
+      idx.elbow,
+    ]);
+    const torsoOk = areLandmarksReliable(f, [idx.shoulder, idx.hip]);
+
+    elbowAll.push({ frame: f.frame, value: elbow });
+    if (elbowOk) elbowReliable.push({ frame: f.frame, value: elbow });
+
+    shoulderAll.push({ frame: f.frame, value: shoulder });
+    if (shoulderOk) shoulderReliable.push({ frame: f.frame, value: shoulder });
+
+    torsoAll.push({ frame: f.frame, value: torso });
+    if (torsoOk) torsoReliable.push({ frame: f.frame, value: torso });
 
     let status: 'VALID' | 'WARNING' | 'INVALID' = 'VALID';
-    if (torso > 24) {
+    if (torsoOk && torso > 24) {
       status = 'INVALID';
-    } else if (torso > 15) {
+    } else if (torsoOk && torso > 15) {
       status = 'WARNING';
     }
     frameStatuses.push({ frame: f.frame, status });
   }
 
-  const maxElbow = elbowSamples.reduce((b, c) => (c.value > b.value ? c : b));
-  const maxShoulder = shoulderSamples.reduce((b, c) =>
-    c.value > b.value ? c : b,
-  );
-  const maxTorso = torsoSamples.reduce((b, c) => (c.value > b.value ? c : b));
+  const elbowSamples = elbowReliable.length > 0 ? elbowReliable : elbowAll;
+  const shoulderSamples =
+    shoulderReliable.length > 0 ? shoulderReliable : shoulderAll;
+  const torsoSamples = torsoReliable.length > 0 ? torsoReliable : torsoAll;
+
+  const maxElbow = getPercentileSample(elbowSamples, 90);
+  const maxShoulder = getPercentileSample(shoulderSamples, 90);
+  const maxTorso = getPercentileSample(torsoSamples, 90);
 
   const elbowIdeal: [number, number] = [160, 180];
   const shoulderIdeal: [number, number] = [155, 180];
@@ -1104,7 +1504,7 @@ function analyzeVerticalPush(
       value: round1(maxElbow.value),
       unit: '°',
       idealRange: elbowIdeal,
-      formulaDesc: '∠Shoulder-Elbow-Wrist 過頭推舉最高點鎖定度',
+      formulaDesc: '3D ∠Shoulder-Elbow-Wrist P90 過頭推舉最高點鎖定度',
       confidence: computeConfidence(frames, [
         idx.shoulder,
         idx.elbow,
@@ -1121,7 +1521,7 @@ function analyzeVerticalPush(
       value: round1(maxShoulder.value),
       unit: '°',
       idealRange: shoulderIdeal,
-      formulaDesc: '∠Hip-Shoulder-Elbow 評估過頭肩關節活動度',
+      formulaDesc: '3D ∠Hip-Shoulder-Elbow P90 評估過頭肩關節活動度',
       confidence: computeConfidence(frames, [idx.hip, idx.shoulder, idx.elbow]),
       status: evaluateStatus(maxShoulder.value, shoulderIdeal, 12),
       evidenceFrames: pickRepresentativeFrames([
@@ -1134,7 +1534,7 @@ function analyzeVerticalPush(
       value: round1(maxTorso.value),
       unit: '°',
       idealRange: torsoIdeal,
-      formulaDesc: '∠(Hip→Shoulder, 垂直軸) 偵測下背過度反弓',
+      formulaDesc: '3D ∠(Hip→Shoulder, 垂直軸) P90 偵測下背過度反弓',
       confidence: computeConfidence(frames, [idx.shoulder, idx.hip]),
       status: evaluateStatus(maxTorso.value, torsoIdeal, 8),
       evidenceFrames: pickRepresentativeFrames(
@@ -1155,48 +1555,75 @@ function analyzePull(
   frames: FramePoseData[],
   idx: SideIndices,
 ): BiomechanicsAnalysisResult {
-  const elbowSamples: Array<{ frame: number; value: number }> = [];
-  const shoulderSamples: Array<{ frame: number; value: number }> = [];
-  const torsoSamples: Array<{ frame: number; value: number }> = [];
+  const elbowAll: Array<{ frame: number; value: number }> = [];
+  const elbowReliable: Array<{ frame: number; value: number }> = [];
+  const shoulderAll: Array<{ frame: number; value: number }> = [];
+  const shoulderReliable: Array<{ frame: number; value: number }> = [];
+  const torsoAll: Array<{ frame: number; value: number }> = [];
+  const torsoReliable: Array<{ frame: number; value: number }> = [];
   const frameStatuses: Array<{
     frame: number;
     status: 'VALID' | 'WARNING' | 'INVALID';
   }> = [];
 
   for (const f of frames) {
-    const lm = f.landmarks;
-    const elbow = calculateAngle2D(
-      lm[idx.shoulder],
-      lm[idx.elbow],
-      lm[idx.wrist],
+    const { points, is3D } = getCalcLandmarks(f);
+    const elbow = calcJointAngle(
+      points,
+      is3D,
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
     );
-    const shoulder = calculateAngle2D(
-      lm[idx.hip],
-      lm[idx.shoulder],
-      lm[idx.elbow],
+    const shoulder = calcJointAngle(
+      points,
+      is3D,
+      idx.hip,
+      idx.shoulder,
+      idx.elbow,
     );
-    const torso = calculateVerticalDeviation(lm[idx.shoulder], lm[idx.hip]);
+    const torso = calcVerticalAngle(points, is3D, idx.shoulder, idx.hip);
 
-    elbowSamples.push({ frame: f.frame, value: elbow });
-    shoulderSamples.push({ frame: f.frame, value: shoulder });
-    torsoSamples.push({ frame: f.frame, value: torso });
+    const elbowOk = areLandmarksReliable(f, [
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
+    ]);
+    const shoulderOk = areLandmarksReliable(f, [
+      idx.hip,
+      idx.shoulder,
+      idx.elbow,
+    ]);
+    const torsoOk = areLandmarksReliable(f, [idx.shoulder, idx.hip]);
+
+    elbowAll.push({ frame: f.frame, value: elbow });
+    if (elbowOk) elbowReliable.push({ frame: f.frame, value: elbow });
+
+    shoulderAll.push({ frame: f.frame, value: shoulder });
+    if (shoulderOk) shoulderReliable.push({ frame: f.frame, value: shoulder });
+
+    torsoAll.push({ frame: f.frame, value: torso });
+    if (torsoOk) torsoReliable.push({ frame: f.frame, value: torso });
 
     let status: 'VALID' | 'WARNING' | 'INVALID' = 'VALID';
-    if (torso > 32) {
+    if (torsoOk && torso > 32) {
       status = 'INVALID';
-    } else if (torso > 20) {
+    } else if (torsoOk && torso > 20) {
       status = 'WARNING';
     }
     frameStatuses.push({ frame: f.frame, status });
   }
 
-  const minElbow = elbowSamples.reduce((b, c) => (c.value < b.value ? c : b));
-  const minShoulder = shoulderSamples.reduce((b, c) =>
-    c.value < b.value ? c : b,
-  );
-  const maxTorso = torsoSamples.reduce((b, c) => (c.value > b.value ? c : b));
-  const minTorso = torsoSamples.reduce((b, c) => (c.value < b.value ? c : b));
-  const torsoSwingRange = maxTorso.value - minTorso.value;
+  const elbowSamples = elbowReliable.length > 0 ? elbowReliable : elbowAll;
+  const shoulderSamples =
+    shoulderReliable.length > 0 ? shoulderReliable : shoulderAll;
+  const torsoSamples = torsoReliable.length > 0 ? torsoReliable : torsoAll;
+
+  const minElbow = getPercentileSample(elbowSamples, 10);
+  const minShoulder = getPercentileSample(shoulderSamples, 10);
+  const maxTorso = getPercentileSample(torsoSamples, 90);
+  const minTorso = getPercentileSample(torsoSamples, 10);
+  const torsoSwingRange = Math.max(0, maxTorso.value - minTorso.value);
 
   const elbowIdeal: [number, number] = [40, 85];
   const shoulderIdeal: [number, number] = [20, 75];
@@ -1209,7 +1636,7 @@ function analyzePull(
       value: round1(minElbow.value),
       unit: '°',
       idealRange: elbowIdeal,
-      formulaDesc: '∠Shoulder-Elbow-Wrist 向心頂峰拉幅檢查',
+      formulaDesc: '3D ∠Shoulder-Elbow-Wrist P10 向心頂峰拉幅檢查',
       confidence: computeConfidence(frames, [
         idx.shoulder,
         idx.elbow,
@@ -1226,7 +1653,7 @@ function analyzePull(
       value: round1(minShoulder.value),
       unit: '°',
       idealRange: shoulderIdeal,
-      formulaDesc: '∠Hip-Shoulder-Elbow 背闊肌收縮行程',
+      formulaDesc: '3D ∠Hip-Shoulder-Elbow P10 背闊肌收縮行程',
       confidence: computeConfidence(frames, [idx.hip, idx.shoulder, idx.elbow]),
       status: evaluateStatus(minShoulder.value, shoulderIdeal, 12),
       evidenceFrames: pickRepresentativeFrames([
@@ -1239,7 +1666,7 @@ function analyzePull(
       value: round1(torsoSwingRange),
       unit: '°',
       idealRange: swingIdeal,
-      formulaDesc: 'Δ∠(Hip→Shoulder, 垂直軸) 評估借力擺盪程度',
+      formulaDesc: '3D Δ∠(Hip→Shoulder, 垂直軸) P90-P10 評估借力擺盪程度',
       confidence: computeConfidence(frames, [idx.shoulder, idx.hip]),
       status: evaluateStatus(torsoSwingRange, swingIdeal, 10),
       evidenceFrames: pickRepresentativeFrames(
@@ -1260,38 +1687,59 @@ function analyzeIsolation(
   frames: FramePoseData[],
   idx: SideIndices,
 ): BiomechanicsAnalysisResult {
-  const elbowSamples: Array<{ frame: number; value: number }> = [];
-  const driftSamples: Array<{ frame: number; value: number }> = [];
+  const elbowAll: Array<{ frame: number; value: number }> = [];
+  const elbowReliable: Array<{ frame: number; value: number }> = [];
+  const driftAll: Array<{ frame: number; value: number }> = [];
+  const driftReliable: Array<{ frame: number; value: number }> = [];
   const frameStatuses: Array<{
     frame: number;
     status: 'VALID' | 'WARNING' | 'INVALID';
   }> = [];
 
   for (const f of frames) {
-    const lm = f.landmarks;
-    const shoulder = lm[idx.shoulder];
-    const elbow = lm[idx.elbow];
-    const wrist = lm[idx.wrist];
+    const { points, is3D } = getCalcLandmarks(f);
+    const shoulder = points[idx.shoulder];
+    const elbow = points[idx.elbow];
 
-    const elbowAngle = calculateAngle2D(shoulder, elbow, wrist);
-    const downRef: Point2D = { x: shoulder.x, y: shoulder.y + 0.2 };
-    const upperArmDrift = calculateAngle2D(downRef, shoulder, elbow);
+    const elbowAngle = calcJointAngle(
+      points,
+      is3D,
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
+    );
+    const upperArmDrift = is3D
+      ? calculateDownwardDeviation3D(elbow, shoulder)
+      : calculateAngle2D({ x: shoulder.x, y: shoulder.y + 0.2 }, shoulder, elbow);
 
-    elbowSamples.push({ frame: f.frame, value: elbowAngle });
-    driftSamples.push({ frame: f.frame, value: upperArmDrift });
+    const elbowOk = areLandmarksReliable(f, [
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
+    ]);
+    const driftOk = areLandmarksReliable(f, [idx.shoulder, idx.elbow]);
+
+    elbowAll.push({ frame: f.frame, value: elbowAngle });
+    if (elbowOk) elbowReliable.push({ frame: f.frame, value: elbowAngle });
+
+    driftAll.push({ frame: f.frame, value: upperArmDrift });
+    if (driftOk) driftReliable.push({ frame: f.frame, value: upperArmDrift });
 
     let status: 'VALID' | 'WARNING' | 'INVALID' = 'VALID';
-    if (upperArmDrift > 32) {
+    if (driftOk && upperArmDrift > 32) {
       status = 'INVALID';
-    } else if (upperArmDrift > 22) {
+    } else if (driftOk && upperArmDrift > 22) {
       status = 'WARNING';
     }
     frameStatuses.push({ frame: f.frame, status });
   }
 
-  const minElbow = elbowSamples.reduce((b, c) => (c.value < b.value ? c : b));
-  const maxElbow = elbowSamples.reduce((b, c) => (c.value > b.value ? c : b));
-  const maxDrift = driftSamples.reduce((b, c) => (c.value > b.value ? c : b));
+  const elbowSamples = elbowReliable.length > 0 ? elbowReliable : elbowAll;
+  const driftSamples = driftReliable.length > 0 ? driftReliable : driftAll;
+
+  const minElbow = getPercentileSample(elbowSamples, 10);
+  const maxElbow = getPercentileSample(elbowSamples, 90);
+  const maxDrift = getPercentileSample(driftSamples, 90);
 
   const peakIdeal: [number, number] = [30, 65];
   const extIdeal: [number, number] = [150, 178];
@@ -1304,7 +1752,7 @@ function analyzeIsolation(
       value: round1(minElbow.value),
       unit: '°',
       idealRange: peakIdeal,
-      formulaDesc: '∠Shoulder-Elbow-Wrist 向心頂峰收縮最小夾角',
+      formulaDesc: '3D ∠Shoulder-Elbow-Wrist P10 向心頂峰收縮夾角',
       confidence: computeConfidence(frames, [
         idx.shoulder,
         idx.elbow,
@@ -1321,7 +1769,7 @@ function analyzeIsolation(
       value: round1(maxElbow.value),
       unit: '°',
       idealRange: extIdeal,
-      formulaDesc: '∠Shoulder-Elbow-Wrist 離心完整伸展行程',
+      formulaDesc: '3D ∠Shoulder-Elbow-Wrist P90 離心完整伸展行程',
       confidence: computeConfidence(frames, [
         idx.shoulder,
         idx.elbow,
@@ -1338,7 +1786,7 @@ function analyzeIsolation(
       value: round1(maxDrift.value),
       unit: '°',
       idealRange: driftIdeal,
-      formulaDesc: '∠(Shoulder→Elbow, 垂直向下軸) 檢驗是否借力甩動',
+      formulaDesc: '3D ∠(Shoulder→Elbow, 垂直向下軸) P90 檢驗借力甩動',
       confidence: computeConfidence(frames, [idx.shoulder, idx.elbow]),
       status: evaluateStatus(maxDrift.value, driftIdeal, 10),
       evidenceFrames: pickRepresentativeFrames(
@@ -1359,37 +1807,59 @@ function analyzeCustom(
   frames: FramePoseData[],
   idx: SideIndices,
 ): BiomechanicsAnalysisResult {
-  const torsoSamples: Array<{ frame: number; value: number }> = [];
-  const kneeSamples: Array<{ frame: number; value: number }> = [];
-  const elbowSamples: Array<{ frame: number; value: number }> = [];
+  const torsoAll: Array<{ frame: number; value: number }> = [];
+  const torsoReliable: Array<{ frame: number; value: number }> = [];
+  const kneeAll: Array<{ frame: number; value: number }> = [];
+  const kneeReliable: Array<{ frame: number; value: number }> = [];
+  const elbowAll: Array<{ frame: number; value: number }> = [];
+  const elbowReliable: Array<{ frame: number; value: number }> = [];
   const frameStatuses: Array<{
     frame: number;
     status: 'VALID' | 'WARNING' | 'INVALID';
   }> = [];
 
   for (const f of frames) {
-    const lm = f.landmarks;
-    const torso = calculateVerticalDeviation(lm[idx.shoulder], lm[idx.hip]);
-    const knee = calculateAngle2D(lm[idx.hip], lm[idx.knee], lm[idx.ankle]);
-    const elbow = calculateAngle2D(
-      lm[idx.shoulder],
-      lm[idx.elbow],
-      lm[idx.wrist],
+    const { points, is3D } = getCalcLandmarks(f);
+    const torso = calcVerticalAngle(points, is3D, idx.shoulder, idx.hip);
+    const knee = calcJointAngle(points, is3D, idx.hip, idx.knee, idx.ankle);
+    const elbow = calcJointAngle(
+      points,
+      is3D,
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
     );
 
-    torsoSamples.push({ frame: f.frame, value: torso });
-    kneeSamples.push({ frame: f.frame, value: knee });
-    elbowSamples.push({ frame: f.frame, value: elbow });
+    const torsoOk = areLandmarksReliable(f, [idx.shoulder, idx.hip]);
+    const kneeOk = areLandmarksReliable(f, [idx.hip, idx.knee, idx.ankle]);
+    const elbowOk = areLandmarksReliable(f, [
+      idx.shoulder,
+      idx.elbow,
+      idx.wrist,
+    ]);
+
+    torsoAll.push({ frame: f.frame, value: torso });
+    if (torsoOk) torsoReliable.push({ frame: f.frame, value: torso });
+
+    kneeAll.push({ frame: f.frame, value: knee });
+    if (kneeOk) kneeReliable.push({ frame: f.frame, value: knee });
+
+    elbowAll.push({ frame: f.frame, value: elbow });
+    if (elbowOk) elbowReliable.push({ frame: f.frame, value: elbow });
 
     frameStatuses.push({
       frame: f.frame,
-      status: torso > 50 ? 'WARNING' : 'VALID',
+      status: torsoOk && torso > 50 ? 'WARNING' : 'VALID',
     });
   }
 
-  const maxTorso = torsoSamples.reduce((b, c) => (c.value > b.value ? c : b));
-  const minKnee = kneeSamples.reduce((b, c) => (c.value < b.value ? c : b));
-  const minElbow = elbowSamples.reduce((b, c) => (c.value < b.value ? c : b));
+  const torsoSamples = torsoReliable.length > 0 ? torsoReliable : torsoAll;
+  const kneeSamples = kneeReliable.length > 0 ? kneeReliable : kneeAll;
+  const elbowSamples = elbowReliable.length > 0 ? elbowReliable : elbowAll;
+
+  const maxTorso = getPercentileSample(torsoSamples, 90);
+  const minKnee = getPercentileSample(kneeSamples, 10);
+  const minElbow = getPercentileSample(elbowSamples, 10);
 
   const metrics: BiomechanicalMetric[] = [
     {
@@ -1398,12 +1868,10 @@ function analyzeCustom(
       value: round1(maxTorso.value),
       unit: '°',
       idealRange: [0, 35],
-      formulaDesc: '∠(Hip→Shoulder, 垂直向上軸) 全程最大值',
+      formulaDesc: '3D ∠(Hip→Shoulder, 垂直向上軸) P90 最大值',
       confidence: computeConfidence(frames, [idx.shoulder, idx.hip]),
       status: evaluateStatus(maxTorso.value, [0, 35], 15),
-      evidenceFrames: [{ frame: maxTorso.frame, severity: 10 }].map(
-        (x) => x.frame,
-      ),
+      evidenceFrames: [maxTorso.frame],
     },
     {
       id: 'custom-knee',
@@ -1411,7 +1879,7 @@ function analyzeCustom(
       value: round1(minKnee.value),
       unit: '°',
       idealRange: [65, 165],
-      formulaDesc: '∠Hip-Knee-Ankle 全程最小值',
+      formulaDesc: '3D ∠Hip-Knee-Ankle P10 最小值',
       confidence: computeConfidence(frames, [idx.hip, idx.knee, idx.ankle]),
       status: evaluateStatus(minKnee.value, [65, 165], 15),
       evidenceFrames: [minKnee.frame],
@@ -1422,7 +1890,7 @@ function analyzeCustom(
       value: round1(minElbow.value),
       unit: '°',
       idealRange: [40, 165],
-      formulaDesc: '∠Shoulder-Elbow-Wrist 全程最小值',
+      formulaDesc: '3D ∠Shoulder-Elbow-Wrist P10 最小值',
       confidence: computeConfidence(frames, [
         idx.shoulder,
         idx.elbow,

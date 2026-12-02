@@ -23,7 +23,6 @@ import {
   analyzeMovementBiomechanics,
   getFrameAngleOverlays,
   type FramePoseData,
-  type PoseLandmark,
 } from '../../utils/biomechanics';
 import {
   captureCompositeScreenshot,
@@ -35,6 +34,7 @@ import {
   analyzeVideoFrames,
   detectPoseOnVideoFrame,
   seekVideoToTime,
+  type SingleFramePoseResult,
 } from './poseService';
 
 const DEFAULT_FPS = 30;
@@ -98,7 +98,7 @@ export function AnalyzerPage({
   // MediaPipe 分析結果狀態
   const [poseFrames, setPoseFrames] = useState<FramePoseData[]>([]);
   const [singleFrameCache, setSingleFrameCache] = useState<
-    Record<number, PoseLandmark[]>
+    Record<number, SingleFramePoseResult>
   >({});
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analysisProgress, setAnalysisProgress] = useState<number>(0);
@@ -189,9 +189,9 @@ export function AnalyzerPage({
     [exercises, selectedExerciseId],
   );
 
-  // 取得最接近當前影格的 33 關鍵點（優先取單格快取，其次取批次分析中最近影格）
-  const getLandmarksForFrame = useCallback(
-    (targetFrame: number): PoseLandmark[] | null => {
+  // 取得最接近當前影格的 2D 與 3D 關鍵點（優先取單格快取，其次取批次分析中最近影格）
+  const getPoseForFrame = useCallback(
+    (targetFrame: number): SingleFramePoseResult | null => {
       if (singleFrameCache[targetFrame]) {
         return singleFrameCache[targetFrame];
       }
@@ -207,15 +207,22 @@ export function AnalyzerPage({
         }
       }
       // 允許鄰近採樣影格內插顯示（例如步距為 2~4 影格時）
-      return closest && minDist <= 12 ? closest.landmarks : null;
+      return closest && minDist <= 12
+        ? {
+            landmarks: closest.landmarks,
+            worldLandmarks: closest.worldLandmarks,
+          }
+        : null;
     },
     [poseFrames, singleFrameCache],
   );
 
-  const currentLandmarks = useMemo(
-    () => getLandmarksForFrame(currentFrame),
-    [getLandmarksForFrame, currentFrame],
+  const currentPose = useMemo(
+    () => getPoseForFrame(currentFrame),
+    [getPoseForFrame, currentFrame],
   );
+  const currentLandmarks = currentPose?.landmarks ?? null;
+  const currentWorldLandmarks = currentPose?.worldLandmarks ?? null;
 
   // 匯整所有指標的唯一證據影格（用於時間軸標記與報告截圖）
   const allEvidenceFrames = useMemo(() => {
@@ -416,16 +423,16 @@ export function AnalyzerPage({
 
       for (const frame of targetFrames) {
         await seekVideoToTime(video, frame / fps);
-        let landmarks = getLandmarksForFrame(frame);
-        if (!landmarks) {
-          landmarks = await detectPoseOnVideoFrame(video).catch(() => null);
+        let pose = getPoseForFrame(frame);
+        if (!pose) {
+          pose = await detectPoseOnVideoFrame(video).catch(() => null);
         }
-        const overlays = landmarks
-          ? getFrameAngleOverlays(landmarks, archetype)
+        const overlays = pose
+          ? getFrameAngleOverlays(pose.landmarks, archetype, pose.worldLandmarks)
           : [];
 
         const dataUrl = captureCompositeScreenshot(video, {
-          landmarks,
+          landmarks: pose?.landmarks ?? null,
           angleOverlays: overlays,
           showSkeleton: true,
           strokes,
@@ -594,6 +601,7 @@ export function AnalyzerPage({
             isPlaying={isPlaying}
             playbackRate={playbackRate}
             currentLandmarks={currentLandmarks}
+            currentWorldLandmarks={currentWorldLandmarks}
             timelineSegments={timelineSegments}
             evidenceFrames={allEvidenceFrames}
             showSkeleton={showSkeleton}
