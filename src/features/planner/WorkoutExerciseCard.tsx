@@ -45,12 +45,12 @@ export function WorkoutExerciseCard({
 
   return (
     <article
-      className={`rounded-2xl bg-[#0c1220] border transition-colors overflow-hidden ${
+      className={`rounded-2xl bg-[#161920] border transition-colors overflow-hidden ${
         allDone
-          ? 'border-emerald-500/40'
+          ? 'border-emerald-500/35'
           : isExpanded
-            ? 'border-cyan-500/40'
-            : 'border-slate-800/90'
+            ? 'border-white/20'
+            : 'border-white/10'
       }`}
     >
       {/* Card Header */}
@@ -63,8 +63,8 @@ export function WorkoutExerciseCard({
           <div
             className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-mono font-bold shrink-0 border ${
               allDone
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                : 'bg-slate-900 text-cyan-300 border-slate-700'
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                : 'bg-[#0F1115] text-zinc-300 border-white/10'
             }`}
           >
             {allDone ? <Check className="w-4 h-4" /> : index + 1}
@@ -91,10 +91,10 @@ export function WorkoutExerciseCard({
           <button
             type="button"
             onClick={() => onAnalyzePose(exercise.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 shadow-[0_0_12px_rgba(34,211,238,0.15)] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.07] hover:bg-white/[0.12] text-zinc-100 border border-white/10 transition-colors cursor-pointer"
           >
-            <Activity className="w-3.5 h-3.5" />
-            AI 檢測姿勢
+            <Activity className="w-3.5 h-3.5 text-emerald-400" />
+            動作分析
           </button>
 
           <button

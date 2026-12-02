@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Activity,
-  Camera,
-  Cpu,
-  Sparkles,
-  StopCircle,
-} from 'lucide-react';
+import { Camera, Play, Square } from 'lucide-react';
 import { EXERCISES } from '../../data/exercises';
 import {
   getAllExercises,
@@ -387,7 +381,7 @@ export function AnalyzerPage({
         setAnalysisError(
           err instanceof Error
             ? `分析失敗：${err.message}`
-            : 'MediaPipe 模型載入或分析過程發生錯誤，請檢查網路連線。',
+            : '影片分析過程發生錯誤，請確認網路連線後重試。',
         );
       }
     } finally {
@@ -472,7 +466,7 @@ export function AnalyzerPage({
       setAnalysisError(
         err instanceof Error
           ? `儲存報告失敗：${err.message}`
-          : '儲存分析報告至 IndexedDB 失敗。',
+          : '儲存分析報告失敗，請稍後重試。',
       );
     } finally {
       setIsSaving(false);
@@ -481,19 +475,15 @@ export function AnalyzerPage({
 
   return (
     <div className="space-y-5">
-      {/* Top Workbench Header & Controls */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-[#0c1220] border border-slate-800/80 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      {/* Top Header & Exercise Selector */}
+      <div className="p-5 rounded-2xl bg-[#161920] border border-white/10 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-              <Activity className="w-3.5 h-3.5" />
-              BIOMECHANICS TELEMETRY WORKBENCH
-            </div>
             <h2 className="text-xl font-bold text-white tracking-tight">
-              AI 影像生物力學分析工作台
+              動作分析
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400">
-              整合 MediaPipe 33 關鍵點骨架量角器、六大動作原型診斷引擎與證據影格精準跳轉。
+            <p className="text-sm text-zinc-400">
+              上傳訓練影片，快速檢查動作軌跡與發力姿勢
             </p>
           </div>
 
@@ -504,34 +494,32 @@ export function AnalyzerPage({
                 type="button"
                 disabled={!videoUrl}
                 onClick={handleStartAnalysis}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 hover:opacity-95 disabled:opacity-40 shadow-[0_0_20px_rgba(16,185,129,0.2)] transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 disabled:opacity-40 transition-colors cursor-pointer"
               >
-                <Sparkles className="w-4 h-4" />
-                開始 AI 逐格分析
+                <Play className="w-4 h-4 fill-current" />
+                開始分析
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleCancelAnalysis}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition-colors cursor-pointer"
               >
-                <StopCircle className="w-4 h-4" />
-                取消分析 ({analysisProgress}%)
+                <Square className="w-3.5 h-3.5 fill-current" />
+                停止分析 ({analysisProgress}%)
               </button>
             )}
           </div>
         </div>
 
-        {/* Exercise & Archetype Selector Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
-          <label className="space-y-1">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-              訓練動作
-            </span>
+        {/* Exercise & Movement Type Selector Row */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-4 border-t border-white/10">
+          <label className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-400">訓練動作</span>
             <select
               value={selectedExerciseId}
               onChange={(e) => handleExerciseChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700/80 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              className="w-full px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500"
             >
               {exercises.map((ex) => (
                 <option key={ex.id} value={ex.id}>
@@ -541,16 +529,14 @@ export function AnalyzerPage({
             </select>
           </label>
 
-          <label className="space-y-1">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-              生物力學分析原型
-            </span>
+          <label className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-400">動作類型</span>
             <select
               value={archetype}
               onChange={(e) =>
                 setArchetype(e.target.value as MovementArchetype)
               }
-              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700/80 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              className="w-full px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500"
             >
               {ARCHETYPE_OPTIONS.map((arch) => (
                 <option key={arch} value={arch}>
@@ -560,33 +546,27 @@ export function AnalyzerPage({
             </select>
           </label>
 
-          <div className="space-y-1">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-              建議拍攝視角 & 引擎狀態
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-400">
+              建議拍攝視角
             </span>
-            <div className="h-[38px] px-3 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 text-cyan-300">
-                <Camera className="w-3.5 h-3.5" />
+            <div className="h-[38px] px-3 rounded-xl bg-[#0F1115] border border-white/10 flex items-center gap-2 text-sm text-zinc-200">
+              <Camera className="w-4 h-4 text-zinc-400 shrink-0" />
+              <span className="truncate">
                 {selectedExercise?.recommendedCameraAngle ?? '側面 90°'}
-              </span>
-              <span className="inline-flex items-center gap-1 font-mono text-emerald-400">
-                <Cpu className="w-3.5 h-3.5" />
-                {poseFrames.length > 0
-                  ? `${poseFrames.length} 影格已建模`
-                  : 'MediaPipe Ready'}
               </span>
             </div>
           </div>
         </div>
 
         {analysisError && (
-          <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+          <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300">
             {analysisError}
           </div>
         )}
       </div>
 
-      {/* Main Split Dashboard: Left Video Workbench + Right Diagnostic Panel */}
+      {/* Main Split Dashboard: Left Video Player + Right Coaching Report */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 xl:col-span-8">
           <VideoWorkbench
@@ -626,6 +606,7 @@ export function AnalyzerPage({
         <div className="lg:col-span-5 xl:col-span-4">
           <DiagnosticPanel
             metrics={metrics}
+            fps={fps}
             currentFrame={currentFrame}
             isAnalyzing={isAnalyzing}
             isSaving={isSaving}

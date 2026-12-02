@@ -83,13 +83,13 @@ export interface BiomechanicsAnalysisResult {
 }
 
 export const ARCHETYPE_LABELS: Record<MovementArchetype, string> = {
-  SQUAT: '深蹲原型 (Squat)',
-  HINGE: '髖鉸鏈原型 (Hinge)',
-  HORIZONTAL_PUSH: '水平推原型 (Horizontal Push)',
-  VERTICAL_PUSH: '垂直推原型 (Vertical Push)',
-  PULL: '拉類原型 (Pull)',
-  ISOLATION: '孤立動作原型 (Isolation)',
-  CUSTOM: '自訂通用分析 (Custom)',
+  SQUAT: '深蹲動作',
+  HINGE: '硬舉 / 髖鉸鏈',
+  HORIZONTAL_PUSH: '臥推 / 水平推',
+  VERTICAL_PUSH: '肩推 / 垂直推',
+  PULL: '划船 / 下拉動作',
+  ISOLATION: '單關節孤立訓練',
+  CUSTOM: '一般動作分析',
 };
 
 // ==========================================
@@ -938,6 +938,216 @@ function mergeTimelineSegments(
 /**
  * 針對完整影格序列執行對應動作原型的生物力學診斷，產出指標陣列與異常區段時間軸
  */
+/**
+ * 為每項生物力學指標生成私人教練口吻的白話標題與具體調整建議
+ */
+function buildCoachingCopy(metric: BiomechanicalMetric): {
+  plainTitle: string;
+  coachingTip: string;
+} {
+  const { id, value, idealRange, status, name } = metric;
+  const isLow = value < idealRange[0];
+  const isHigh = value > idealRange[1];
+
+  switch (id) {
+    case 'squat-knee-depth':
+      return {
+        plainTitle: '下蹲深度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '下蹲深度很到位，大腿已達平行或略低位置，能充分刺激股四頭與臀部肌群。'
+            : isHigh
+              ? '下蹲還差一點深度，試著放慢離心並讓髖關節再往下沉至與膝蓋平行，發力會更完整。'
+              : '蹲得非常深，請留意底部時骨盆是否出現眨眼（圓背），核心要全程繃緊。',
+      };
+    case 'squat-torso-lean':
+      return {
+        plainTitle: '上半身前傾控制',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '上半身角度控制得非常穩，重心有好好壓在足中上方，下背負擔很低。'
+            : isHigh
+              ? '起身或底部時上半身稍微太往前趴了，試著吸氣撐開核心、挺胸讓胸口朝向正前方。'
+              : '軀幹保持得很直立，只要重心穩定、膝蓋對準腳尖即可繼續保持。',
+      };
+    case 'squat-hip-angle':
+      return {
+        plainTitle: '髖關節下沉幅度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '屈髖與屈膝的節奏配合得很順暢，臀腿共同分擔了重量。'
+            : isLow
+              ? '底部折髖角度偏小，容易把壓力轉移到下背，試著稍微墊高腳跟或調整站距。'
+              : '髖關節尚未完全打開下沉，下蹲時可以先想像屁股微微往後坐。',
+      };
+    case 'squat-knee-symmetry':
+      return {
+        plainTitle: '左右腿發力對稱度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '雙腿下蹲與起身非常對稱，左右平衡感很棒。'
+            : '左右腳的受力稍微不太平均，起槓前確認雙腳站距對稱，起身時雙腳均勻踩地發力。',
+      };
+    case 'hinge-hip-angle':
+      return {
+        plainTitle: '屈髖折疊幅度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '髖鉸鏈動作很標準，有確實把臀部向後推來拉長腿後側。'
+            : isLow
+              ? '下放角度較深，確認背部全程打直不圓背，感受腿後側緊繃即可折返拉起。'
+              : '屈髖幅度可以再多一點，試著把重心往後移、想像用屁股去輕碰身後的牆壁。',
+      };
+    case 'hinge-torso-lean':
+      return {
+        plainTitle: '背部前傾角度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '背部角度非常理想，力量有集中傳導到臀大肌與腿後側。'
+            : isHigh
+              ? '上半身放得有點太低平，留意腰椎是否承受過多剪力，下放至小腿中段即可。'
+              : '上半身前傾幅度偏小，可以試著讓臀部再往後推、胸口自然朝地板延伸。',
+      };
+    case 'hinge-knee-lock':
+      return {
+        plainTitle: '膝蓋微彎穩定度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '膝蓋維持很棒的微彎角度，沒有把硬舉做成深蹲，後側鏈發力很純粹。'
+            : isLow
+              ? '下放時膝蓋彎得稍微太多了，試著固定小腿幾乎垂直地面，專注在屁股往後推。'
+              : '膝蓋幾乎完全鎖死，建議保持約 10°～15° 的自然微彎，能保護膝關節並更好啟動臀肌。',
+      };
+    case 'hpush-elbow-depth':
+      return {
+        plainTitle: '下放深度與手肘折疊',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '下放深度非常標準，胸肌有得到完整拉伸，手肘與肩膀都處於安全發力位置。'
+            : isLow
+              ? '下放到底部時手肘折疊得比較緊，試著稍微加寬一點握距，讓前臂更自然垂直地面。'
+              : '下放幅度偏淺，可以放慢控制讓槓鈴或啞鈴再往下多帶一點行程，胸肌感受度會更好。',
+      };
+    case 'hpush-shoulder-abduction':
+      return {
+        plainTitle: '手肘開合角度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '手肘開合角度控制得很漂亮，既能保護肩膀又能把張力集中在胸肌上。'
+            : isHigh
+              ? '下放時手肘稍微太開了，試著讓大臂與身體呈約 45° 夾角，能更保護肩膀並集中胸肌發力。'
+              : '手肘夾得比較靠近身體，這樣會偏向三頭肌發力；若想練胸，可以讓手肘稍微打開一點。',
+      };
+    case 'hpush-forearm-vertical':
+      return {
+        plainTitle: '前臂垂直穩定度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '手腕穩穩疊在手肘正上方，推舉力量傳導非常直接有效率。'
+            : '下放與推起時前臂有些微傾斜，試著調整握距與落點，讓手腕始終對齊在手肘正上方。',
+      };
+    case 'vpush-lockout-elbow':
+      return {
+        plainTitle: '頂端推直鎖定',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '過頭推舉的頂端伸展非常完整，肩部與三頭都有充分收縮。'
+            : '推到最高點時手肘還差一點點伸直，試著在頂端多推高一點並穩定停頓半秒。',
+      };
+    case 'vpush-shoulder-flexion':
+      return {
+        plainTitle: '過頭舉高行程',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '手臂有順利舉到耳朵兩側正上方，肩關節活動度表現很好。'
+            : '舉高時手臂稍微偏在身體前方，推過頭頂後可以讓頭部微微往前探、把重量穩在重心正上方。',
+      };
+    case 'vpush-torso-arch':
+      return {
+        plainTitle: '核心穩定與下背控制',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '推舉過程核心繃得很穩，沒有出現過度後仰借力的情況。'
+            : '推起時下背稍微有點反弓後仰，試著夾緊臀部與腹部、肋骨微微下壓來保護腰椎。',
+      };
+    case 'pull-elbow-peak':
+      return {
+        plainTitle: '拉至頂峰收縮度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '拉動的行程非常完整，頂峰收縮很到位。'
+            : isHigh
+              ? '拉到頂點時行程還差一點，試著專注把「手肘往後下方帶」，並在最緊處停頓一秒。'
+              : '手肘彎曲非常深，留意不要過度用手臂代償，把專注力放回肩胛骨後收。',
+      };
+    case 'pull-shoulder-adduction':
+      return {
+        plainTitle: '背部夾緊行程',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '背闊肌與中背的收縮行程很漂亮，發力軌跡順暢。'
+            : '拉動時試著先沉肩再向後帶動手肘，避免聳肩，能讓背部發力感更明顯。',
+      };
+    case 'pull-torso-swing':
+      return {
+        plainTitle: '身體穩定度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '軀幹全程保持得非常穩，沒有靠慣性甩動借力，訓練品質很高。'
+            : '拉起時身體稍微有前後晃動借力，建議稍微減輕一點重量並收緊核心，讓背部主導發力。',
+      };
+    case 'iso-elbow-peak':
+      return {
+        plainTitle: '頂峰收縮幅度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '頂峰收縮非常到位，目標肌群有達到完整的擠壓感。'
+            : '彎舉頂端可以再多收進來一點，在最高點稍微停頓半秒會更有泵感。',
+      };
+    case 'iso-elbow-extension':
+      return {
+        plainTitle: '底端完整伸展',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '下放伸展做得很完整，離心張力維持得很好。'
+            : '下放時可以多伸直一點再拉起，完整的離心行程能帶來更好的肌肥大效果。',
+      };
+    case 'iso-upper-arm-drift':
+      return {
+        plainTitle: '大臂固定穩定度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '大臂穩穩貼在身體兩側，完全沒有聳肩或甩動借力，非常標準。'
+            : '拉起時大臂稍微往前或往後擺動了，試著把手肘定在身體兩側當作固定軸心。',
+      };
+    case 'custom-torso':
+      return {
+        plainTitle: '軀幹穩定度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '動作過程中上半身保持得很穩定，核心控制良好。'
+            : '動作中上半身傾角變化較大，留意收緊腹部核心以維持脊柱中立。',
+      };
+    case 'custom-knee':
+      return {
+        plainTitle: '膝關節活動幅度',
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '膝關節彎曲與伸展的活動幅度在正常且安全的範圍內。'
+            : '留意動作底部膝蓋受力方向，確保膝蓋與腳尖維持同方向。',
+      };
+    case 'custom-elbow':
+    default:
+      return {
+        plainTitle: id === 'custom-elbow' ? '手肘活動幅度' : name,
+        coachingTip:
+          status === 'OPTIMAL'
+            ? '動作軌跡與關節角度控制良好，請繼續保持穩定的發力節奏。'
+            : '此項角度略微偏離建議區間，建議放慢動作速度並確認發力軌跡是否穩定。',
+      };
+  }
+}
+
 export function analyzeMovementBiomechanics(
   frames: FramePoseData[],
   archetype: MovementArchetype,
@@ -952,23 +1162,39 @@ export function analyzeMovementBiomechanics(
   const side = getDominantSide(midFrame.landmarks);
   const idx = getSideIndices(side);
 
+  let result: BiomechanicsAnalysisResult;
   switch (archetype) {
     case 'SQUAT':
-      return analyzeSquat(validFrames, idx);
+      result = analyzeSquat(validFrames, idx);
+      break;
     case 'HINGE':
-      return analyzeHinge(validFrames, idx);
+      result = analyzeHinge(validFrames, idx);
+      break;
     case 'HORIZONTAL_PUSH':
-      return analyzeHorizontalPush(validFrames, idx);
+      result = analyzeHorizontalPush(validFrames, idx);
+      break;
     case 'VERTICAL_PUSH':
-      return analyzeVerticalPush(validFrames, idx);
+      result = analyzeVerticalPush(validFrames, idx);
+      break;
     case 'PULL':
-      return analyzePull(validFrames, idx);
+      result = analyzePull(validFrames, idx);
+      break;
     case 'ISOLATION':
-      return analyzeIsolation(validFrames, idx);
+      result = analyzeIsolation(validFrames, idx);
+      break;
     case 'CUSTOM':
     default:
-      return analyzeCustom(validFrames, idx);
+      result = analyzeCustom(validFrames, idx);
+      break;
   }
+
+  return {
+    ...result,
+    metrics: result.metrics.map((metric) => ({
+      ...metric,
+      ...buildCoachingCopy(metric),
+    })),
+  };
 }
 
 type SideIndices = ReturnType<typeof getSideIndices>;

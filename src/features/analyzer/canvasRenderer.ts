@@ -273,18 +273,18 @@ function drawAngleProtractor(
   ctx.lineWidth = 2.2 * scale;
   ctx.stroke();
 
-  // 度數標籤膠囊（放在夾角角平分線外側）
+  // 度數標籤膠囊（縮小字體並採半透明磨砂黑底，避免遮擋身體畫面）
   const midAngle = startAngle + diff / 2;
-  const labelDist = 42 * scale;
+  const labelDist = 36 * scale;
   const rawLx = vx + Math.cos(midAngle) * labelDist;
   const rawLy = vy + Math.sin(midAngle) * labelDist;
 
-  const labelText = `${overlay.label} ${overlay.angle.toFixed(1)}°`;
-  ctx.font = `600 ${Math.round(11.5 * scale)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  const labelText = `${overlay.label} ${Math.round(overlay.angle)}°`;
+  ctx.font = `500 ${Math.round(10 * scale)}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
   const textMetrics = ctx.measureText(labelText);
-  const padX = 7 * scale;
+  const padX = 6 * scale;
   const boxW = textMetrics.width + padX * 2;
-  const boxH = 20 * scale;
+  const boxH = 17 * scale;
 
   // 防止標籤超出畫布邊界
   const lx = Math.max(boxW / 2 + 6, Math.min(width - boxW / 2 - 6, rawLx));
@@ -292,14 +292,14 @@ function drawAngleProtractor(
 
   const rx = lx - boxW / 2;
   const ry = ly - boxH / 2;
-  const cornerRadius = 6 * scale;
+  const cornerRadius = 5 * scale;
 
   ctx.beginPath();
   ctx.roundRect(rx, ry, boxW, boxH, cornerRadius);
-  ctx.fillStyle = 'rgba(6, 9, 19, 0.88)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
   ctx.fill();
-  ctx.strokeStyle = colors.stroke;
-  ctx.lineWidth = 1.3 * scale;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 1 * scale;
   ctx.stroke();
 
   ctx.fillStyle = colors.text;
@@ -352,18 +352,18 @@ export function captureCompositeScreenshot(
     clearBeforeDraw: false,
   });
 
-  // 3. 角落加入簡潔遙測影格浮水印
-  const watermark = `IronFlow AI · Frame #${options.frame}${options.label ? ` · ${options.label}` : ''}`;
+  // 3. 角落加入簡潔畫面浮水印
+  const watermark = `IronFlow${options.label ? ` · ${options.label}` : ''}`;
   ctx.save();
-  ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = '500 11px ui-sans-serif, system-ui, -apple-system, sans-serif';
   const tw = ctx.measureText(watermark).width;
-  ctx.fillStyle = 'rgba(6, 9, 19, 0.78)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
   ctx.beginPath();
-  ctx.roundRect(10, targetHeight - 32, tw + 16, 22, 6);
+  ctx.roundRect(10, targetHeight - 30, tw + 14, 20, 5);
   ctx.fill();
-  ctx.fillStyle = '#22d3ee';
+  ctx.fillStyle = '#e4e4e7';
   ctx.textBaseline = 'middle';
-  ctx.fillText(watermark, 18, targetHeight - 21);
+  ctx.fillText(watermark, 17, targetHeight - 20);
   ctx.restore();
 
   return canvas.toDataURL('image/jpeg', 0.82);

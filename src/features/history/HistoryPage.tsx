@@ -1,19 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
-  AlertTriangle,
-  Award,
-  BarChart3,
-  Calendar,
-  Camera,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Dumbbell,
-  FileCheck2,
   RefreshCw,
-  ShieldAlert,
   Trash2,
   X,
 } from 'lucide-react';
@@ -65,21 +56,21 @@ function getScoreStyle(score: number) {
   if (score >= 85) {
     return {
       text: 'text-emerald-400',
-      bg: 'bg-emerald-500/15 border-emerald-500/35',
+      bg: 'bg-emerald-500/15 border-emerald-500/30',
       label: '優良',
     };
   }
   if (score >= 65) {
     return {
-      text: 'text-amber-400',
-      bg: 'bg-amber-500/15 border-amber-500/35',
-      label: '可優化',
+      text: 'text-amber-300',
+      bg: 'bg-amber-500/15 border-amber-500/30',
+      label: '可微調',
     };
   }
   return {
-    text: 'text-orange-400',
-    bg: 'bg-orange-500/15 border-orange-500/35',
-    label: '需修正',
+    text: 'text-rose-300',
+    bg: 'bg-rose-500/15 border-rose-500/30',
+    label: '需注意',
   };
 }
 
@@ -88,21 +79,18 @@ function getMetricBadge(status: BiomechanicalMetric['status']) {
     case 'OPTIMAL':
       return {
         label: '標準',
-        icon: CheckCircle2,
-        cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
       };
     case 'WARNING':
       return {
-        label: '警示',
-        icon: AlertTriangle,
-        cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        label: '可微調',
+        cls: 'bg-amber-500/15 text-amber-300 border-amber-500/25',
       };
     case 'ERROR':
     default:
       return {
-        label: '異常',
-        icon: ShieldAlert,
-        cls: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+        label: '需注意',
+        cls: 'bg-rose-500/15 text-rose-300 border-rose-500/25',
       };
   }
 }
@@ -115,6 +103,15 @@ function formatDateTime(timestamp: number): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function formatShotTime(frame: number, fps: number): string {
+  const safeFps = fps > 0 ? fps : 30;
+  const totalSeconds = Math.max(0, frame / safeFps);
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = Math.floor(totalSeconds % 60);
+  const tenths = Math.floor((totalSeconds % 1) * 10);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
 }
 
 function computeWorkoutStats(log: WorkoutLog) {
@@ -152,6 +149,7 @@ export function HistoryPage({
   const [expandedLogIds, setExpandedLogIds] = useState<string[]>([]);
   const [previewShot, setPreviewShot] = useState<{
     shot: KeyframeScreenshot;
+    fps: number;
     exerciseName: string;
   } | null>(null);
 
@@ -232,17 +230,13 @@ export function HistoryPage({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="p-5 rounded-2xl bg-[#0c1220] border border-slate-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <BarChart3 className="w-3.5 h-3.5" />
-            INDEXEDDB TELEMETRY ARCHIVE
-          </div>
+      <div className="p-5 rounded-2xl bg-[#161920] border border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1">
           <h2 className="text-xl font-bold text-white tracking-tight">
-            歷史紀錄與 AI 動作分析報表
+            歷史紀錄
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400">
-            檢視本地 IndexedDB 儲存的生物力學姿勢分析報告、關鍵證據影格截圖與歷史訓練日誌。
+          <p className="text-sm text-zinc-400">
+            回顧過往的動作檢測報告、關鍵畫面截圖與訓練日誌
           </p>
         </div>
 
@@ -250,7 +244,7 @@ export function HistoryPage({
           type="button"
           onClick={() => void loadHistoryData()}
           disabled={isLoading}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition-colors cursor-pointer shrink-0 self-start sm:self-center"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#0F1115] hover:bg-white/[0.06] text-zinc-200 border border-white/10 transition-colors cursor-pointer shrink-0 self-start sm:self-center"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
@@ -259,109 +253,85 @@ export function HistoryPage({
         </button>
       </div>
 
-      {/* KPI Summary Cards */}
+      {/* Summary Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-[#0c1220] border border-slate-800/80 flex items-center gap-4">
-          <div className="w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 shrink-0">
-            <FileCheck2 className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-mono uppercase text-slate-400">
-              AI 分析報告
-            </p>
-            <p className="text-xl font-bold text-white font-mono">
-              {reports.length}{' '}
-              <span className="text-xs font-sans font-normal text-slate-400">
-                份報告
-              </span>
-            </p>
-          </div>
+        <div className="p-5 rounded-2xl bg-[#161920] border border-white/10">
+          <p className="text-xs text-zinc-400">動作檢測報告</p>
+          <p className="text-2xl font-bold text-white mt-1 font-mono">
+            {reports.length}
+            <span className="text-xs font-sans font-normal text-zinc-400 ml-1.5">
+              份
+            </span>
+          </p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#0c1220] border border-slate-800/80 flex items-center gap-4">
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-            <Award className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-mono uppercase text-slate-400">
-              平均動作評分
-            </p>
-            <p className="text-xl font-bold text-emerald-400 font-mono">
-              {averageScore !== null ? `${averageScore} 分` : '--'}
-            </p>
-          </div>
+        <div className="p-5 rounded-2xl bg-[#161920] border border-white/10">
+          <p className="text-xs text-zinc-400">平均動作評分</p>
+          <p className="text-2xl font-bold text-emerald-400 mt-1 font-mono">
+            {averageScore !== null ? `${averageScore} 分` : '--'}
+          </p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#0c1220] border border-slate-800/80 flex items-center gap-4">
-          <div className="w-11 h-11 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-mono uppercase text-slate-400">
-              訓練日誌 / 累積容量
-            </p>
-            <p className="text-xl font-bold text-white font-mono">
-              {workoutLogs.length}{' '}
-              <span className="text-xs font-sans font-normal text-slate-400">
-                筆 · {totalVolumeAllLogs.toLocaleString()} kg
-              </span>
-            </p>
-          </div>
+        <div className="p-5 rounded-2xl bg-[#161920] border border-white/10">
+          <p className="text-xs text-zinc-400">訓練日誌 / 累積容量</p>
+          <p className="text-2xl font-bold text-white mt-1 font-mono">
+            {workoutLogs.length}
+            <span className="text-xs font-sans font-normal text-zinc-400 ml-1.5">
+              次 · {totalVolumeAllLogs.toLocaleString()} kg
+            </span>
+          </p>
         </div>
       </div>
 
       {/* Sub-tab Switcher */}
-      <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3">
+      <div className="flex items-center gap-2 border-b border-white/10 pb-3">
         <button
           type="button"
           onClick={() => setActiveSubTab('reports')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
             activeSubTab === 'reports'
-              ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/35'
-              : 'text-slate-400 hover:text-slate-200 bg-slate-900/50 border border-transparent'
+              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              : 'text-zinc-400 hover:text-zinc-200 bg-[#161920] border border-white/10'
           }`}
         >
-          <Activity className="w-4 h-4" />
-          AI 分析報告 ({reports.length})
+          動作檢測報告 ({reports.length})
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSubTab('workouts')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
             activeSubTab === 'workouts'
-              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
-              : 'text-slate-400 hover:text-slate-200 bg-slate-900/50 border border-transparent'
+              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              : 'text-zinc-400 hover:text-zinc-200 bg-[#161920] border border-white/10'
           }`}
         >
-          <Dumbbell className="w-4 h-4" />
           訓練日誌 ({workoutLogs.length})
         </button>
       </div>
 
       {/* Content Area */}
       {isLoading ? (
-        <div className="p-10 rounded-2xl bg-[#0c1220] border border-slate-800/80 text-center text-sm text-slate-400">
-          正在從 IndexedDB 載入歷史資料...
+        <div className="p-10 rounded-2xl bg-[#161920] border border-white/10 text-center text-sm text-zinc-400">
+          正在載入紀錄...
         </div>
       ) : activeSubTab === 'reports' ? (
         reports.length === 0 ? (
-          <div className="p-10 rounded-2xl bg-[#0c1220] border border-dashed border-slate-800 text-center space-y-3">
-            <FileCheck2 className="w-8 h-8 text-slate-500 mx-auto" />
-            <h3 className="text-base font-semibold text-slate-200">
-              尚無 AI 動作分析報告
+          <div className="p-10 rounded-2xl bg-[#161920] border border-dashed border-white/10 text-center space-y-3">
+            <h3 className="text-base font-semibold text-white">
+              尚無動作檢測報告
             </h3>
-            <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
-              前往「AI 動作分析」上傳重訓影片並點擊「儲存分析報告」，系統會自動保存指標評分與關鍵證據影格截圖。
+            <p className="text-sm text-zinc-400 max-w-md mx-auto">
+              前往「動作分析」上傳訓練影片並儲存報告後，即可在此查看評分與關鍵畫面。
             </p>
             {onNavigateTab && (
               <button
                 type="button"
                 onClick={() => onNavigateTab('analyzer')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 cursor-pointer"
               >
                 <Activity className="w-4 h-4" />
-                前往 AI 動作分析
+                前往動作分析
               </button>
             )}
           </div>
@@ -375,18 +345,13 @@ export function HistoryPage({
               const optimalCount = report.metrics.filter(
                 (m) => m.status === 'OPTIMAL',
               ).length;
-              const warningCount = report.metrics.filter(
-                (m) => m.status === 'WARNING',
-              ).length;
-              const errorCount = report.metrics.filter(
-                (m) => m.status === 'ERROR',
-              ).length;
+              const adjustCount = report.metrics.length - optimalCount;
               const isExpanded = expandedReportIds.includes(report.id);
 
               return (
                 <article
                   key={report.id}
-                  className="rounded-2xl bg-[#0c1220] border border-slate-800/90 overflow-hidden"
+                  className="rounded-2xl bg-[#161920] border border-white/10 overflow-hidden"
                 >
                   {/* Report Summary Header */}
                   <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -395,7 +360,6 @@ export function HistoryPage({
                       onClick={() => toggleReportExpand(report.id)}
                       className="flex items-start sm:items-center gap-4 text-left flex-1 min-w-0 cursor-pointer"
                     >
-                      {/* Score Circle */}
                       <div
                         className={`w-14 h-14 rounded-2xl border flex flex-col items-center justify-center shrink-0 ${scoreStyle.bg}`}
                       >
@@ -404,7 +368,7 @@ export function HistoryPage({
                         >
                           {score}
                         </span>
-                        <span className="text-[10px] text-slate-300 mt-0.5">
+                        <span className="text-[10px] text-zinc-300 mt-0.5">
                           {scoreStyle.label}
                         </span>
                       </div>
@@ -414,31 +378,22 @@ export function HistoryPage({
                           <h3 className="text-base font-bold text-white truncate">
                             {exerciseName}
                           </h3>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-cyan-500/10 text-cyan-300 border border-cyan-500/25">
+                          <span className="px-2 py-0.5 rounded-full text-xs bg-white/[0.06] text-zinc-300 border border-white/10">
                             {ARCHETYPE_LABELS[report.archetype]}
                           </span>
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
-                          <span className="inline-flex items-center gap-1 font-mono">
-                            <Calendar className="w-3.5 h-3.5" />
-                            {formatDateTime(report.createdAt)}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
+                          <span>{formatDateTime(report.createdAt)}</span>
+                          <span className="text-emerald-400">
+                            {optimalCount} 項標準
                           </span>
-                          <span className="font-mono text-emerald-400">
-                            {optimalCount} 標準
-                          </span>
-                          {warningCount > 0 && (
-                            <span className="font-mono text-amber-400">
-                              {warningCount} 警示
+                          {adjustCount > 0 && (
+                            <span className="text-amber-300">
+                              {adjustCount} 項可優化
                             </span>
                           )}
-                          {errorCount > 0 && (
-                            <span className="font-mono text-orange-400">
-                              {errorCount} 異常
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 font-mono text-slate-300">
-                            <Camera className="w-3.5 h-3.5 text-cyan-400" />
-                            {report.keyframeScreenshots.length} 張證據截圖
+                          <span>
+                            {report.keyframeScreenshots.length} 張關鍵畫面
                           </span>
                         </div>
                       </div>
@@ -454,9 +409,8 @@ export function HistoryPage({
                               report.archetype,
                             )
                           }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] text-zinc-100 border border-white/10 cursor-pointer"
                         >
-                          <Activity className="w-3.5 h-3.5" />
                           重新分析
                         </button>
                       )}
@@ -465,7 +419,7 @@ export function HistoryPage({
                         onClick={() => void handleDeleteReport(report.id)}
                         title="刪除報告"
                         aria-label={`刪除 ${exerciseName} 分析報告`}
-                        className="p-2 rounded-xl bg-slate-900 hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 border border-slate-800 cursor-pointer"
+                        className="p-2 rounded-xl bg-[#0F1115] hover:bg-rose-500/15 text-zinc-400 hover:text-rose-400 border border-white/10 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -473,7 +427,7 @@ export function HistoryPage({
                         type="button"
                         onClick={() => toggleReportExpand(report.id)}
                         aria-label={isExpanded ? '收合報告詳情' : '展開報告詳情'}
-                        className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800 cursor-pointer"
+                        className="p-2 rounded-xl bg-[#0F1115] hover:bg-white/[0.06] text-zinc-400 border border-white/10 cursor-pointer"
                       >
                         {isExpanded ? (
                           <ChevronUp className="w-4 h-4" />
@@ -484,50 +438,41 @@ export function HistoryPage({
                     </div>
                   </div>
 
-                  {/* Expanded Details: Metrics & Keyframe Screenshots */}
+                  {/* Expanded Details */}
                   {isExpanded && (
-                    <div className="px-4 sm:px-5 pb-5 pt-3 border-t border-slate-800/80 space-y-5 bg-[#090e1a]">
-                      {/* Metrics Grid */}
+                    <div className="px-4 sm:px-5 pb-5 pt-4 border-t border-white/10 space-y-5 bg-[#0F1115]">
                       <div className="space-y-2.5">
-                        <h4 className="text-xs font-mono uppercase tracking-wider text-slate-400">
-                          生物力學指標摘要（{report.totalFrames} 影格 ·{' '}
-                          {report.fps} FPS）
+                        <h4 className="text-xs font-medium text-zinc-400">
+                          教練檢測重點
                         </h4>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {report.metrics.map((metric) => {
                             const badge = getMetricBadge(metric.status);
-                            const BadgeIcon = badge.icon;
                             return (
                               <div
                                 key={metric.id}
-                                className="p-3.5 rounded-xl bg-[#11192c]/90 border border-slate-800/90 space-y-2"
+                                className="p-3.5 rounded-xl bg-[#161920] border border-white/10 space-y-2"
                               >
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="space-y-1">
-                                    <p className="text-sm font-semibold text-slate-100">
-                                      {metric.name}
-                                    </p>
-                                    <span
-                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${badge.cls}`}
-                                    >
-                                      <BadgeIcon className="w-3 h-3" />
-                                      {badge.label}
-                                    </span>
-                                  </div>
-                                  <div className="text-right font-mono">
-                                    <p className="text-base font-bold text-white">
-                                      {metric.value.toFixed(1)}
-                                      {metric.unit}
-                                    </p>
-                                    <p className="text-[11px] text-slate-400">
-                                      理想 {metric.idealRange[0]}–
-                                      {metric.idealRange[1]}
-                                      {metric.unit}
-                                    </p>
-                                  </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="text-sm font-semibold text-white">
+                                    {metric.plainTitle ?? metric.name}
+                                  </p>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-xs font-medium border ${badge.cls}`}
+                                  >
+                                    {badge.label}
+                                  </span>
                                 </div>
-                                <p className="text-[11px] text-slate-400 font-mono bg-slate-950/60 px-2.5 py-1.5 rounded-lg border border-slate-800/70">
-                                  {metric.formulaDesc}
+                                {metric.coachingTip && (
+                                  <p className="text-xs text-zinc-300 leading-relaxed">
+                                    {metric.coachingTip}
+                                  </p>
+                                )}
+                                <p className="text-[11px] font-mono text-zinc-500">
+                                  實測 {metric.value.toFixed(1)}
+                                  {metric.unit} · 建議 {metric.idealRange[0]}–
+                                  {metric.idealRange[1]}
+                                  {metric.unit}
                                 </p>
                               </div>
                             );
@@ -537,12 +482,12 @@ export function HistoryPage({
 
                       {/* Keyframe Evidence Screenshots */}
                       <div className="space-y-2.5">
-                        <h4 className="text-xs font-mono uppercase tracking-wider text-slate-400">
-                          關鍵證據影格截圖 ({report.keyframeScreenshots.length})
+                        <h4 className="text-xs font-medium text-zinc-400">
+                          關鍵畫面 ({report.keyframeScreenshots.length})
                         </h4>
                         {report.keyframeScreenshots.length === 0 ? (
-                          <p className="text-xs text-slate-500">
-                            此報告未包含影格截圖。
+                          <p className="text-xs text-zinc-500">
+                            此報告未包含畫面截圖。
                           </p>
                         ) : (
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -551,17 +496,21 @@ export function HistoryPage({
                                 key={`${report.id}-shot-${shot.frame}-${idx}`}
                                 type="button"
                                 onClick={() =>
-                                  setPreviewShot({ shot, exerciseName })
+                                  setPreviewShot({
+                                    shot,
+                                    fps: report.fps,
+                                    exerciseName,
+                                  })
                                 }
-                                className="group relative rounded-xl overflow-hidden border border-slate-700/80 hover:border-cyan-400 bg-slate-950 aspect-video cursor-pointer transition-all"
+                                className="group relative rounded-xl overflow-hidden border border-white/10 hover:border-emerald-500/50 bg-black aspect-video cursor-pointer transition-colors"
                               >
                                 <img
                                   src={shot.dataUrl}
-                                  alt={`${exerciseName} 證據影格 #${shot.frame}`}
+                                  alt={`${exerciseName} 關鍵畫面`}
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                 />
-                                <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-950/85 text-cyan-300 border border-cyan-500/30">
-                                  Frame #{shot.frame}
+                                <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono bg-black/60 backdrop-blur-sm text-zinc-100 border border-white/10">
+                                  {formatShotTime(shot.frame, report.fps)}
                                 </span>
                               </button>
                             ))}
@@ -576,22 +525,19 @@ export function HistoryPage({
           </div>
         )
       ) : workoutLogs.length === 0 ? (
-        <div className="p-10 rounded-2xl bg-[#0c1220] border border-dashed border-slate-800 text-center space-y-3">
-          <Dumbbell className="w-8 h-8 text-slate-500 mx-auto" />
-          <h3 className="text-base font-semibold text-slate-200">
-            尚無歷史訓練日誌
-          </h3>
-          <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
-            前往「今日課表」生成並完成訓練後，訓練紀錄將自動同步至 IndexedDB。
+        <div className="p-10 rounded-2xl bg-[#161920] border border-dashed border-white/10 text-center space-y-3">
+          <h3 className="text-base font-semibold text-white">尚無訓練日誌</h3>
+          <p className="text-sm text-zinc-400 max-w-md mx-auto">
+            前往「今日課表」生成並完成訓練後，您的紀錄將自動保存於此。
           </p>
           {onNavigateTab && (
             <button
               type="button"
               onClick={() => onNavigateTab('planner')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 cursor-pointer"
             >
               <Dumbbell className="w-4 h-4" />
-              前往生成今日課表
+              前往今日課表
             </button>
           )}
         </div>
@@ -604,7 +550,7 @@ export function HistoryPage({
             return (
               <article
                 key={log.id}
-                className="rounded-2xl bg-[#0c1220] border border-slate-800/90 overflow-hidden"
+                className="rounded-2xl bg-[#161920] border border-white/10 overflow-hidden"
               >
                 <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <button
@@ -612,22 +558,19 @@ export function HistoryPage({
                     onClick={() => toggleLogExpand(log.id)}
                     className="flex items-start sm:items-center gap-3.5 text-left flex-1 min-w-0 cursor-pointer"
                   >
-                    <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
-                      <Dumbbell className="w-5 h-5" />
-                    </div>
                     <div className="min-w-0 flex-1 space-y-1">
                       <h3 className="text-base font-bold text-white truncate">
                         {log.title}
                       </h3>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
-                        <span className="font-mono text-slate-300">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
+                        <span className="font-mono text-zinc-300">
                           {log.date}
                         </span>
                         <span>{log.exercises.length} 個動作</span>
                         <span className="font-mono text-emerald-400">
                           {stats.completedSets}/{stats.totalSets} 組完成
                         </span>
-                        <span className="font-mono text-cyan-300">
+                        <span className="font-mono text-zinc-300">
                           總容量 {stats.totalVolumeKg.toLocaleString()} kg
                         </span>
                       </div>
@@ -640,7 +583,7 @@ export function HistoryPage({
                       onClick={() => void handleDeleteLog(log.id)}
                       title="刪除訓練日誌"
                       aria-label={`刪除 ${log.title}`}
-                      className="p-2 rounded-xl bg-slate-900 hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 border border-slate-800 cursor-pointer"
+                      className="p-2 rounded-xl bg-[#0F1115] hover:bg-rose-500/15 text-zinc-400 hover:text-rose-400 border border-white/10 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -648,7 +591,7 @@ export function HistoryPage({
                       type="button"
                       onClick={() => toggleLogExpand(log.id)}
                       aria-label={isExpanded ? '收合日誌詳情' : '展開日誌詳情'}
-                      className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800 cursor-pointer"
+                      className="p-2 rounded-xl bg-[#0F1115] hover:bg-white/[0.06] text-zinc-400 border border-white/10 cursor-pointer"
                     >
                       {isExpanded ? (
                         <ChevronUp className="w-4 h-4" />
@@ -660,14 +603,14 @@ export function HistoryPage({
                 </div>
 
                 {isExpanded && (
-                  <div className="px-4 sm:px-5 pb-5 pt-3 border-t border-slate-800/80 space-y-3 bg-[#090e1a]">
+                  <div className="px-4 sm:px-5 pb-5 pt-3 border-t border-white/10 space-y-3 bg-[#0F1115]">
                     {log.exercises.map((exLog, idx) => {
                       const exInfo = exerciseMap.get(exLog.exerciseId);
                       const exName = exInfo?.name ?? exLog.exerciseId;
                       return (
                         <div
                           key={`${log.id}-${exLog.exerciseId}-${idx}`}
-                          className="p-3.5 rounded-xl bg-[#11192c]/90 border border-slate-800/80 space-y-2.5"
+                          className="p-3.5 rounded-xl bg-[#161920] border border-white/10 space-y-2.5"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div>
@@ -675,7 +618,7 @@ export function HistoryPage({
                                 {idx + 1}. {exName}
                               </h4>
                               {exInfo && (
-                                <p className="text-[11px] text-slate-400">
+                                <p className="text-xs text-zinc-400">
                                   {exInfo.muscleGroup} · {exInfo.equipment}
                                 </p>
                               )}
@@ -689,10 +632,9 @@ export function HistoryPage({
                                     exInfo?.archetype,
                                   )
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 border border-white/10 cursor-pointer"
                               >
-                                <Activity className="w-3 h-3" />
-                                AI 檢測姿勢
+                                動作分析
                               </button>
                             )}
                           </div>
@@ -703,16 +645,16 @@ export function HistoryPage({
                                 key={s.id}
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono border ${
                                   s.completed
-                                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                                    : 'bg-slate-900 text-slate-500 border-slate-800'
+                                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
+                                    : 'bg-[#0F1115] text-zinc-500 border-white/10'
                                 }`}
                               >
-                                <span>#{s.setNumber}</span>
+                                <span>第 {s.setNumber} 組</span>
                                 <span>
                                   {s.weightKg}kg × {s.reps}
                                 </span>
                                 {s.rpe !== undefined && (
-                                  <span className="text-[10px] text-cyan-300">
+                                  <span className="text-[10px] text-zinc-400">
                                     RPE {s.rpe}
                                   </span>
                                 )}
@@ -733,26 +675,25 @@ export function HistoryPage({
       {/* Screenshot Lightbox Modal */}
       {previewShot && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setPreviewShot(null)}
         >
           <div
-            className="max-w-4xl w-full rounded-2xl bg-[#0c1220] border border-slate-700 overflow-hidden shadow-2xl"
+            className="max-w-4xl w-full rounded-2xl bg-[#161920] border border-white/10 overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Camera className="w-4 h-4 text-cyan-400" />
                 <span>{previewShot.exerciseName}</span>
-                <span className="px-2 py-0.5 rounded-md text-xs font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                  Frame #{previewShot.shot.frame}
+                <span className="px-2 py-0.5 rounded-md text-xs font-mono bg-white/[0.06] text-zinc-300 border border-white/10">
+                  {formatShotTime(previewShot.shot.frame, previewShot.fps)}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewShot(null)}
                 aria-label="關閉預覽"
-                className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer"
+                className="p-1.5 rounded-lg bg-[#0F1115] hover:bg-white/[0.08] text-zinc-300 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -760,7 +701,7 @@ export function HistoryPage({
             <div className="p-3 bg-black flex items-center justify-center">
               <img
                 src={previewShot.shot.dataUrl}
-                alt={`${previewShot.exerciseName} Frame #${previewShot.shot.frame}`}
+                alt={`${previewShot.exerciseName} 關鍵畫面`}
                 className="max-h-[75vh] w-auto object-contain rounded-lg"
               />
             </div>

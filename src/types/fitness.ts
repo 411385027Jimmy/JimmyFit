@@ -26,6 +26,10 @@ export interface BiomechanicalMetric {
   id: string;
   /** 指標名稱，例如 "軀幹前傾角"、"右手肘夾角" */
   name: string;
+  /** 白話項目名稱，例如 "手肘開合角度"、"前臂垂直穩定度" */
+  plainTitle?: string;
+  /** 私人教練口吻的具體調整建議 */
+  coachingTip?: string;
   value: number;
   unit: string;
   idealRange: [number, number];

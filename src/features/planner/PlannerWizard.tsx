@@ -1,4 +1,4 @@
-import { Dumbbell, Flame, Home, Layers, Sparkles, Zap } from 'lucide-react';
+import { Dumbbell, Flame, Home, Layers, Zap } from 'lucide-react';
 import {
   ENVIRONMENT_LABELS,
   GOAL_PRESCRIPTIONS,
@@ -75,15 +75,12 @@ export function PlannerWizard({
   );
 
   return (
-    <section className="p-5 rounded-2xl bg-[#0c1220] border border-slate-800/90 space-y-5">
+    <section className="p-5 rounded-2xl bg-[#161920] border border-white/10 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
-            智慧課表設定精靈
-          </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
-            選擇訓練目標、器材環境與分化模式，自動編排最佳組數與休息時間
+          <h3 className="text-base font-bold text-white">課表設定</h3>
+          <p className="text-xs text-zinc-400 mt-0.5">
+            選擇訓練目標、器材環境與分化模式，自動編排組數與休息時間
           </p>
         </div>
       </div>
@@ -213,8 +210,8 @@ export function PlannerWizard({
                     }
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                        : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'
+                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-[#0F1115] text-zinc-400 border border-white/10 hover:text-zinc-200'
                     }`}
                   >
                     {sub.label}
@@ -232,9 +229,8 @@ export function PlannerWizard({
           type="button"
           onClick={onGenerate}
           disabled={isGenerating}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 hover:opacity-95 transition-opacity shadow-[0_0_24px_rgba(16,185,129,0.28)] disabled:opacity-50 cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors disabled:opacity-50 cursor-pointer"
         >
-          <Sparkles className="w-4 h-4" />
           生成今日課表
         </button>
       </div>

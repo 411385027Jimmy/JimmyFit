@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CalendarCheck,
   CheckCircle2,
   Dumbbell,
-  Layers,
   Plus,
   RotateCcw,
   Save,
-  Sparkles,
 } from 'lucide-react';
 import { EXERCISES } from '../../data/exercises';
 import {
@@ -172,10 +169,10 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
     try {
       await saveWorkoutLog(toWorkoutLog(newSession));
       showToast(
-        `已生成「${SPLIT_FOCUS_LABELS[config.splitFocus]}」課表（${newSession.items.length} 個動作）並存入 IndexedDB`,
+        `已生成「${SPLIT_FOCUS_LABELS[config.splitFocus]}」課表（${newSession.items.length} 個動作）`,
       );
     } catch {
-      showToast('課表已生成（IndexedDB 寫入略過）');
+      showToast('今日課表已生成');
     }
   };
 
@@ -331,7 +328,7 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
       await saveWorkoutLog(toWorkoutLog(finalSession));
       setSession(finalSession);
       setRestTimer(null);
-      showToast('訓練紀錄已完整寫入 IndexedDB！');
+      showToast('訓練紀錄已儲存！');
     } finally {
       setIsSaving(false);
     }
@@ -385,31 +382,28 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
   return (
     <div className="space-y-6 pb-20">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-2xl bg-[#0c1220] border border-slate-800/80">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-2xl bg-[#161920] border border-white/10">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <CalendarCheck className="w-3.5 h-3.5" />
-            PLANFIT SMART ENGINE
-          </div>
-          <h2 className="text-xl font-bold text-white">今日課表與訓練執行</h2>
-          <p className="text-sm text-slate-400">
-            智慧編排個人化重訓課表，即時紀錄重量次數、組間倒數並連動 AI 姿勢分析。
+          <h2 className="text-xl font-bold text-white tracking-tight">
+            今日課表
+          </h2>
+          <p className="text-sm text-zinc-400">
+            依據目標與器材編排個人化訓練，紀錄組數重量與組間休息
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-3 py-2 rounded-xl">
-            <Layers className="w-4 h-4" />
-            <span>動作庫：{exercises.length} 項</span>
-          </div>
+          <span className="text-xs text-zinc-400 bg-[#0F1115] border border-white/10 px-3 py-2 rounded-xl">
+            動作庫 {exercises.length} 項
+          </span>
           {session && (
             <button
               type="button"
               onClick={() => setShowWizard((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-[#0F1115] hover:bg-white/[0.06] text-zinc-200 border border-white/10 cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-emerald-400" />
-              {showWizard ? '收合精靈' : '重新設定課表'}
+              <RotateCcw className="w-3.5 h-3.5" />
+              {showWizard ? '收合設定' : '重新排課'}
             </button>
           )}
         </div>
@@ -417,7 +411,7 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
 
       {/* Status Toast */}
       {statusNotice && (
-        <div className="px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs sm:text-sm flex items-center gap-2">
+        <div className="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs sm:text-sm flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{statusNotice}</span>
         </div>
@@ -435,46 +429,40 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
       {/* Active Workout Player */}
       {session ? (
         <section className="space-y-4">
-          {/* Workout Telemetry Summary Bar */}
-          <div className="p-4 rounded-2xl bg-[#0c1220] border border-slate-800/90 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          {/* Workout Summary Bar */}
+          <div className="p-4 rounded-2xl bg-[#161920] border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base sm:text-lg font-bold text-white">
                   {session.title}
                 </h3>
                 {session.completedAt && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    已完成並存檔
+                  <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+                    已完成
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-400 font-mono">
+              <p className="text-xs text-zinc-400">
                 {session.date} · {GOAL_PRESCRIPTIONS[session.config.goal].label} ·{' '}
                 {ENVIRONMENT_LABELS[session.config.environment]}
               </p>
             </div>
 
             <div className="grid grid-cols-3 gap-3 sm:gap-4">
-              <div className="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
-                <div className="text-[10px] font-mono uppercase text-slate-400">
-                  組數進度
-                </div>
+              <div className="px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-center">
+                <div className="text-[11px] text-zinc-400">組數進度</div>
                 <div className="text-sm sm:text-base font-mono font-bold text-emerald-400">
                   {stats.completedSets}/{stats.totalSets}
                 </div>
               </div>
-              <div className="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
-                <div className="text-[10px] font-mono uppercase text-slate-400">
-                  累積容量
-                </div>
-                <div className="text-sm sm:text-base font-mono font-bold text-cyan-400">
+              <div className="px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-center">
+                <div className="text-[11px] text-zinc-400">累積容量</div>
+                <div className="text-sm sm:text-base font-mono font-bold text-white">
                   {stats.totalVolumeKg.toLocaleString()} kg
                 </div>
               </div>
-              <div className="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
-                <div className="text-[10px] font-mono uppercase text-slate-400">
-                  動作數量
-                </div>
+              <div className="px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-center">
+                <div className="text-[11px] text-zinc-400">動作數量</div>
                 <div className="text-sm sm:text-base font-mono font-bold text-white">
                   {session.items.length}
                 </div>
@@ -484,10 +472,10 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
 
           {/* Exercise Cards */}
           {session.items.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[#0c1220] border border-dashed border-slate-700 text-center space-y-3">
-              <Dumbbell className="w-8 h-8 text-slate-500 mx-auto" />
-              <p className="text-sm text-slate-400">
-                目前課表沒有動作，請點擊下方按鈕手動新增或重新生成課表。
+            <div className="p-8 rounded-2xl bg-[#161920] border border-dashed border-white/10 text-center space-y-3">
+              <Dumbbell className="w-7 h-7 text-zinc-500 mx-auto" />
+              <p className="text-sm text-zinc-400">
+                目前課表沒有動作，請點擊下方按鈕新增或重新排課。
               </p>
             </div>
           ) : (
@@ -526,36 +514,35 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
             <button
               type="button"
               onClick={() => setPickerState({ open: true, mode: 'add' })}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-slate-700 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium bg-[#161920] hover:bg-white/[0.06] text-zinc-200 border border-white/10 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              手動新增動作
+              新增動作
             </button>
 
             <button
               type="button"
               disabled={isSaving || session.items.length === 0}
               onClick={() => void handleFinishWorkout()}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 hover:opacity-95 shadow-[0_0_24px_rgba(16,185,129,0.28)] disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 disabled:opacity-50 transition-colors cursor-pointer"
             >
               <Save className="w-4 h-4" />
-              {isSaving ? '儲存中...' : '完成訓練並寫入紀錄'}
+              {isSaving ? '儲存中...' : '完成訓練並儲存'}
             </button>
           </div>
         </section>
       ) : (
         !showWizard && (
-          <div className="p-8 rounded-2xl bg-[#0c1220] border border-dashed border-slate-700 text-center space-y-3">
-            <Sparkles className="w-8 h-8 text-emerald-400 mx-auto" />
-            <p className="text-sm text-slate-300">
-              尚未建立今日課表，請開啟課表設定精靈快速生成。
+          <div className="p-8 rounded-2xl bg-[#161920] border border-dashed border-white/10 text-center space-y-3">
+            <p className="text-sm text-zinc-300">
+              尚未建立今日課表，點擊下方按鈕開始排課。
             </p>
             <button
               type="button"
               onClick={() => setShowWizard(true)}
-              className="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 cursor-pointer"
+              className="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 cursor-pointer"
             >
-              開啟課表精靈
+              設定今日課表
             </button>
           </div>
         )
