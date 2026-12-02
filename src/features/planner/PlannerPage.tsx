@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   CheckCircle2,
   Dumbbell,
   Plus,
   RotateCcw,
   Save,
 } from 'lucide-react';
+import { MuscleRecoveryHeatmap } from '../../components/MuscleRecoveryHeatmap';
 import { EXERCISES } from '../../data/exercises';
 import {
   getAllExercises,
+  getAllWorkoutLogs,
   getDB,
   getLatestCompletedSetsByExercise,
   saveWorkoutLog,
@@ -17,11 +20,24 @@ import {
 import type {
   Exercise,
   MovementArchetype,
+  WorkoutLog,
   WorkoutSet,
 } from '../../types/fitness';
+import {
+  computeBrokenPRs,
+  computeMuscleRecovery,
+  computeStrengthRank,
+  generateWarmupSetsForWeight,
+  getSavedBodyweightKg,
+} from '../../utils/trainingStats';
 import { ExercisePickerModal } from './ExercisePickerModal';
 import { PlannerWizard } from './PlannerWizard';
+import { PlateCalculatorModal } from './PlateCalculatorModal';
 import { RestTimerFloating } from './RestTimerFloating';
+import {
+  WorkoutSummaryModal,
+  type WorkoutSummaryData,
+} from './WorkoutSummaryModal';
 import {
   ENVIRONMENT_LABELS,
   GOAL_PRESCRIPTIONS,
@@ -60,7 +76,11 @@ interface RestTimerState {
 
 type PickerState =
   | { open: false }
-  | { open: true; mode: 'add' }
+  | {
+      open: true;
+      mode: 'add';
+      initialMuscle?: '胸' | '背' | '腿' | '肩' | '手' | '核心';
+    }
   | { open: true; mode: 'replace'; targetIndex: number };
 
 function playTimerDoneBeep() {
@@ -108,20 +128,45 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
   const [previousSetsMap, setPreviousSetsMap] = useState<
     Record<string, WorkoutSet[]>
   >({});
+  const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>([]);
+  const [showRecoveryMap, setShowRecoveryMap] = useState(false);
+  const [plateCalcTarget, setPlateCalcTarget] = useState<{
+    exerciseIndex: number;
+    exerciseName: string;
+    initialWeightKg: number;
+  } | null>(null);
+  const [summaryModalData, setSummaryModalData] =
+    useState<WorkoutSummaryData | null>(null);
 
-  // 載入每個動作最近一次已完成的訓練組數（用於上次紀錄對照與雙重漸進提示）
-  const refreshPreviousSets = useCallback(async (excludeId?: string) => {
+  // 載入歷史訓練日誌（供上次紀錄對照、雙重漸進提示與 72 小時肌群恢復熱圖使用）
+  const refreshTrainingHistory = useCallback(async (excludeId?: string) => {
     try {
-      const map = await getLatestCompletedSetsByExercise(excludeId);
+      const [map, logs] = await Promise.all([
+        getLatestCompletedSetsByExercise(excludeId),
+        getAllWorkoutLogs(),
+      ]);
       setPreviousSetsMap(map);
+      setWorkoutLogs(logs);
     } catch {
       // Ignore IndexedDB read errors
     }
   }, []);
 
   useEffect(() => {
-    void refreshPreviousSets(session?.id);
-  }, [refreshPreviousSets, session?.id]);
+    void refreshTrainingHistory(session?.id);
+  }, [refreshTrainingHistory, session?.id]);
+
+  const exerciseMap = useMemo(() => {
+    const m = new Map<string, Exercise>();
+    for (const ex of EXERCISES) m.set(ex.id, ex);
+    for (const ex of exercises) m.set(ex.id, ex);
+    return m;
+  }, [exercises]);
+
+  const recoveryMap = useMemo(
+    () => computeMuscleRecovery(workoutLogs, exerciseMap),
+    [workoutLogs, exerciseMap],
+  );
 
   // Sync expanded exercise database into IndexedDB
   useEffect(() => {
@@ -367,6 +412,47 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
     setPickerState({ open: false });
   };
 
+  const handleGenerateWarmupSets = (exerciseIndex: number) => {
+    if (!session) return;
+    const targetItem = session.items[exerciseIndex];
+    if (!targetItem) return;
+
+    const firstWorkingSet = targetItem.sets.find((s) => !s.isWarmup);
+    const workingWeight = firstWorkingSet?.weightKg ?? 40;
+    const warmups = generateWarmupSetsForWeight(workingWeight);
+
+    setSession((prev) => {
+      if (!prev) return prev;
+      const nextItems = prev.items.map((item, idx) => {
+        if (idx !== exerciseIndex) return item;
+        const keptWorking = item.sets.filter((s) => !s.isWarmup);
+        const merged = [...warmups, ...keptWorking].map((s, i) => ({
+          ...s,
+          setNumber: i + 1,
+        }));
+        return { ...item, sets: merged };
+      });
+      return { ...prev, items: nextItems, completedAt: undefined };
+    });
+    showToast(`已為「${targetItem.exercise.name.split(' (')[0]}」生成 ${warmups.length} 組漸進熱身組`);
+  };
+
+  const handleApplyPlateWeight = (exerciseIndex: number, weightKg: number) => {
+    setSession((prev) => {
+      if (!prev) return prev;
+      const nextItems = prev.items.map((item, idx) => {
+        if (idx !== exerciseIndex) return item;
+        return {
+          ...item,
+          sets: item.sets.map((s) =>
+            !s.isWarmup && !s.completed ? { ...s, weightKg } : s,
+          ),
+        };
+      });
+      return { ...prev, items: nextItems, completedAt: undefined };
+    });
+  };
+
   const handleFinishWorkout = async () => {
     if (!session) return;
     setIsSaving(true);
@@ -375,9 +461,42 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
         ...session,
         completedAt: Date.now(),
       };
-      await saveWorkoutLog(toWorkoutLog(finalSession));
+      const savedLog = toWorkoutLog(finalSession);
+      await saveWorkoutLog(savedLog);
       setSession(finalSession);
       setRestTimer(null);
+
+      // 重新讀取所有紀錄以計算 PR 與最新力量牌位
+      const allLogs = await getAllWorkoutLogs();
+      setWorkoutLogs(allLogs);
+
+      const brokenPRs = computeBrokenPRs(savedLog, allLogs, exerciseMap);
+      const strengthRank = computeStrengthRank(
+        allLogs,
+        exerciseMap,
+        getSavedBodyweightKg(),
+      );
+
+      let workingVolume = 0;
+      let workingCompleted = 0;
+      for (const ex of savedLog.exercises) {
+        for (const s of ex.sets) {
+          if (s.completed && !s.isWarmup) {
+            workingCompleted += 1;
+            workingVolume += s.weightKg * s.reps;
+          }
+        }
+      }
+
+      setSummaryModalData({
+        title: savedLog.title,
+        date: savedLog.date,
+        totalVolumeKg: workingVolume,
+        completedSets: workingCompleted,
+        totalExercises: savedLog.exercises.length,
+        brokenPRs,
+        strengthRank,
+      });
       showToast('訓練紀錄已儲存！');
     } finally {
       setIsSaving(false);
@@ -419,6 +538,7 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
 
     for (const item of session.items) {
       for (const s of item.sets) {
+        if (s.isWarmup) continue;
         totalSets += 1;
         if (s.completed) {
           completedSets += 1;
@@ -443,6 +563,18 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowRecoveryMap((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+              showRecoveryMap
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                : 'bg-[#0F1115] hover:bg-white/[0.06] text-zinc-200 border-white/10'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5 text-emerald-400" />
+            {showRecoveryMap ? '收合肌群熱圖' : '肌群恢復熱圖'}
+          </button>
           <span className="text-xs text-zinc-400 bg-[#0F1115] border border-white/10 px-3 py-2 rounded-xl">
             動作庫 {exercises.length} 項
           </span>
@@ -458,6 +590,26 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
           )}
         </div>
       </div>
+
+      {/* Collapsible Muscle Recovery Heatmap */}
+      {showRecoveryMap && (
+        <MuscleRecoveryHeatmap
+          recoveryMap={recoveryMap}
+          compact
+          onSelectMuscleFilter={(filterKey) => {
+            if (!session) {
+              setShowWizard(true);
+              showToast('請先生成今日課表，再從熱圖加入指定部位動作');
+              return;
+            }
+            setPickerState({
+              open: true,
+              mode: 'add',
+              initialMuscle: filterKey,
+            });
+          }}
+        />
+      )}
 
       {/* Status Toast */}
       {statusNotice && (
@@ -555,6 +707,15 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
                   }
                   onAddSet={() => handleAddSet(idx)}
                   onDeleteSet={(setId) => handleDeleteSet(idx, setId)}
+                  onOpenPlateCalculator={() => {
+                    const firstWork = item.sets.find((s) => !s.isWarmup);
+                    setPlateCalcTarget({
+                      exerciseIndex: idx,
+                      exerciseName: item.exercise.name,
+                      initialWeightKg: firstWork?.weightKg ?? 60,
+                    });
+                  }}
+                  onGenerateWarmupSets={() => handleGenerateWarmupSets(idx)}
                 />
               ))}
             </div>
@@ -622,8 +783,31 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
               ? session.items[pickerState.targetIndex]?.exercise
               : undefined
           }
+          initialMuscleFilter={
+            pickerState.mode === 'add' ? pickerState.initialMuscle : undefined
+          }
           onSelect={handleSelectPickerExercise}
           onClose={() => setPickerState({ open: false })}
+        />
+      )}
+
+      {/* Barbell Plate Calculator Modal */}
+      {plateCalcTarget && (
+        <PlateCalculatorModal
+          initialWeightKg={plateCalcTarget.initialWeightKg}
+          exerciseName={plateCalcTarget.exerciseName}
+          onApplyWeight={(kg) =>
+            handleApplyPlateWeight(plateCalcTarget.exerciseIndex, kg)
+          }
+          onClose={() => setPlateCalcTarget(null)}
+        />
+      )}
+
+      {/* Workout Completion Summary Share Card Modal */}
+      {summaryModalData && (
+        <WorkoutSummaryModal
+          summary={summaryModalData}
+          onClose={() => setSummaryModalData(null)}
         />
       )}
     </div>

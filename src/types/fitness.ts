@@ -84,6 +84,8 @@ export interface WorkoutSet {
   reps: number;
   /** 自覺運動強度 (1-10) */
   rpe?: number;
+  /** 是否為漸進熱身組（不計入正式容量與 PR 統計） */
+  isWarmup?: boolean;
   completed: boolean;
   /** 可選關聯的 AI 動作分析報告 ID */
   analysisReportId?: string;

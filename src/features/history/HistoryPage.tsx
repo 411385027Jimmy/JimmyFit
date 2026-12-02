@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  Award,
   ChevronDown,
   ChevronUp,
   Dumbbell,
@@ -9,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { NavTab } from '../../components/Layout';
+import { MuscleRecoveryHeatmap } from '../../components/MuscleRecoveryHeatmap';
 import { EXERCISES } from '../../data/exercises';
 import {
   deleteAnalysisReport,
@@ -26,6 +28,12 @@ import type {
   WorkoutLog,
 } from '../../types/fitness';
 import { ARCHETYPE_LABELS } from '../../utils/biomechanics';
+import {
+  computeMuscleRecovery,
+  computeStrengthRank,
+  getSavedBodyweightKg,
+  saveBodyweightKg,
+} from '../../utils/trainingStats';
 
 export interface HistoryPageProps {
   onAnalyzeExercise?: (
@@ -121,6 +129,7 @@ function computeWorkoutStats(log: WorkoutLog) {
 
   for (const ex of log.exercises) {
     for (const s of ex.sets) {
+      if (s.isWarmup) continue;
       totalSets += 1;
       if (s.completed) {
         completedSets += 1;
@@ -152,6 +161,25 @@ export function HistoryPage({
     fps: number;
     exerciseName: string;
   } | null>(null);
+  const [bodyweightKg, setBodyweightKg] = useState<number>(() =>
+    getSavedBodyweightKg(),
+  );
+
+  const recoveryMap = useMemo(
+    () => computeMuscleRecovery(workoutLogs, exerciseMap),
+    [workoutLogs, exerciseMap],
+  );
+
+  const strengthRank = useMemo(
+    () => computeStrengthRank(workoutLogs, exerciseMap, bodyweightKg),
+    [workoutLogs, exerciseMap, bodyweightKg],
+  );
+
+  const handleBodyweightChange = (kg: number) => {
+    const safe = Math.max(30, Math.min(200, kg || 70));
+    setBodyweightKg(safe);
+    saveBodyweightKg(safe);
+  };
 
   const loadHistoryData = useCallback(async () => {
     setIsLoading(true);
@@ -282,6 +310,92 @@ export function HistoryPage({
           </p>
         </div>
       </div>
+
+      {/* Strength Rank Card */}
+      <div className="p-5 rounded-2xl bg-[#161920] border border-white/10 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-11 h-11 rounded-xl bg-[#0F1115] border border-white/10 flex items-center justify-center shrink-0"
+              style={{ color: strengthRank.accentHex }}
+            >
+              <Award className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-xs text-zinc-400">綜合力量牌位 (Epley 1RM)</p>
+              <div className="flex items-baseline gap-2">
+                <span
+                  className="text-xl font-bold"
+                  style={{ color: strengthRank.accentHex }}
+                >
+                  {strengthRank.tierLabel}級
+                </span>
+                <span className="text-xs font-mono text-zinc-400">
+                  總和 {strengthRank.totalEstimated1RM}kg（
+                  {strengthRank.relativeScore.toFixed(2)}× 體重）
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-xs text-zinc-400 bg-[#0F1115] border border-white/10 px-3 py-1.5 rounded-xl self-start sm:self-center">
+            <span>體重</span>
+            <input
+              type="number"
+              min={30}
+              max={200}
+              step={1}
+              value={bodyweightKg}
+              onChange={(e) => handleBodyweightChange(Number(e.target.value))}
+              className="w-14 bg-transparent text-right font-mono font-semibold text-white focus:outline-none"
+            />
+            <span>kg</span>
+          </label>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>
+              {strengthRank.nextTierLabel
+                ? `距離「${strengthRank.nextTierLabel}級」進度`
+                : '已達最高力量牌位'}
+            </span>
+            <span className="font-mono text-emerald-400">
+              {strengthRank.progressPercent}%
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-zinc-800 overflow-hidden">
+            <div
+              className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+              style={{ width: `${strengthRank.progressPercent}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <div className="p-3 rounded-xl bg-[#0F1115] border border-white/10">
+            <p className="text-[11px] text-zinc-400">推類最佳 1RM</p>
+            <p className="text-base font-bold font-mono text-white mt-0.5">
+              {strengthRank.bestPush1RM > 0 ? `${strengthRank.bestPush1RM} kg` : '--'}
+            </p>
+          </div>
+          <div className="p-3 rounded-xl bg-[#0F1115] border border-white/10">
+            <p className="text-[11px] text-zinc-400">拉類最佳 1RM</p>
+            <p className="text-base font-bold font-mono text-white mt-0.5">
+              {strengthRank.bestPull1RM > 0 ? `${strengthRank.bestPull1RM} kg` : '--'}
+            </p>
+          </div>
+          <div className="p-3 rounded-xl bg-[#0F1115] border border-white/10">
+            <p className="text-[11px] text-zinc-400">蹲類最佳 1RM</p>
+            <p className="text-base font-bold font-mono text-white mt-0.5">
+              {strengthRank.bestSquat1RM > 0 ? `${strengthRank.bestSquat1RM} kg` : '--'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 72-Hour SVG Muscle Recovery Heatmap */}
+      <MuscleRecoveryHeatmap recoveryMap={recoveryMap} />
 
       {/* Sub-tab Switcher */}
       <div className="flex items-center gap-2 border-b border-white/10 pb-3">

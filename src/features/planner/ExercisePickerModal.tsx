@@ -8,6 +8,8 @@ interface ExercisePickerModalProps {
   excludedIds: string[];
   /** 替換模式時傳入當前動作，自動啟用同肌群智慧推薦 */
   currentExercise?: Exercise;
+  /** 可選預設肌群篩選（例如從恢復熱圖點擊指定部位） */
+  initialMuscleFilter?: MuscleFilter;
   onSelect: (exercise: Exercise) => void;
   onClose: () => void;
 }
@@ -74,13 +76,15 @@ export function ExercisePickerModal({
   exercises,
   excludedIds,
   currentExercise,
+  initialMuscleFilter,
   onSelect,
   onClose,
 }: ExercisePickerModalProps) {
   const defaultMuscle: MuscleFilter =
-    mode === 'replace' && currentExercise
+    initialMuscleFilter ??
+    (mode === 'replace' && currentExercise
       ? detectPrimaryMuscleCategory(currentExercise.muscleGroup)
-      : '全部';
+      : '全部');
 
   const [query, setQuery] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<MuscleFilter>(defaultMuscle);
