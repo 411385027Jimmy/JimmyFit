@@ -10,6 +10,7 @@ import { EXERCISES } from '../../data/exercises';
 import {
   getAllExercises,
   getDB,
+  getLatestCompletedSetsByExercise,
   saveWorkoutLog,
   seedExercisesIfEmpty,
 } from '../../db/indexedDb';
@@ -104,6 +105,23 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
   const [showWizard, setShowWizard] = useState<boolean>(() => !session);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [previousSetsMap, setPreviousSetsMap] = useState<
+    Record<string, WorkoutSet[]>
+  >({});
+
+  // 載入每個動作最近一次已完成的訓練組數（用於上次紀錄對照與雙重漸進提示）
+  const refreshPreviousSets = useCallback(async (excludeId?: string) => {
+    try {
+      const map = await getLatestCompletedSetsByExercise(excludeId);
+      setPreviousSetsMap(map);
+    } catch {
+      // Ignore IndexedDB read errors
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPreviousSets(session?.id);
+  }, [refreshPreviousSets, session?.id]);
 
   // Sync expanded exercise database into IndexedDB
   useEffect(() => {
@@ -321,13 +339,30 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
       const targetIndex = pickerState.targetIndex;
       setSession((prev) => {
         if (!prev) return prev;
-        const nextItems = prev.items.map((item, idx) =>
-          idx === targetIndex ? newItem : item,
-        );
+        const nextItems = prev.items.map((item, idx) => {
+          if (idx !== targetIndex) return item;
+          // 智慧替換時保留原定組數（sets 數量）
+          const preservedCount = Math.max(1, item.sets.length);
+          const defaultSet = newItem.sets[0];
+          const preservedSets: WorkoutSet[] = Array.from(
+            { length: preservedCount },
+            (_, sIdx) => ({
+              id: `set-${Date.now().toString(36)}-${sIdx}-${Math.random().toString(36).slice(2, 5)}`,
+              setNumber: sIdx + 1,
+              weightKg: defaultSet?.weightKg ?? item.sets[sIdx]?.weightKg ?? 0,
+              reps: defaultSet?.reps ?? item.sets[sIdx]?.reps ?? 10,
+              completed: false,
+            }),
+          );
+          return {
+            ...newItem,
+            sets: preservedSets,
+          };
+        });
         return { ...prev, items: nextItems, completedAt: undefined };
       });
       setExpandedExerciseIds((prev) => [...prev, exercise.id]);
-      showToast(`已替換為「${exercise.name}」`);
+      showToast(`已替換為「${exercise.name}」並保留原定組數`);
     }
     setPickerState({ open: false });
   };
@@ -501,6 +536,7 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
                   item={item}
                   index={idx}
                   isExpanded={expandedExerciseIds.includes(item.exercise.id)}
+                  previousSets={previousSetsMap[item.exercise.id]}
                   onToggleExpand={() => handleToggleExpand(item.exercise.id)}
                   onAnalyzePose={handleAnalyzePose}
                   onReplaceExercise={() =>
@@ -581,6 +617,11 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
           mode={pickerState.mode}
           exercises={exercises}
           excludedIds={session.items.map((i) => i.exercise.id)}
+          currentExercise={
+            pickerState.mode === 'replace'
+              ? session.items[pickerState.targetIndex]?.exercise
+              : undefined
+          }
           onSelect={handleSelectPickerExercise}
           onClose={() => setPickerState({ open: false })}
         />

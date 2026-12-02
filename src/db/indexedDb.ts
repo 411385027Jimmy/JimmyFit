@@ -4,6 +4,7 @@ import type {
   FormAnalysisReport,
   MovementArchetype,
   WorkoutLog,
+  WorkoutSet,
 } from '../types/fitness';
 
 const DB_NAME = 'ironflow-ai-db';
@@ -125,6 +126,29 @@ export async function getWorkoutLogById(
 export async function deleteWorkoutLog(id: string): Promise<void> {
   const db = await getDB();
   await db.delete('workoutLogs', id);
+}
+
+/**
+ * 讀取每個動作最近一次「已完成」的正式組紀錄，供課表顯示上次紀錄對照與雙重漸進加重提示
+ */
+export async function getLatestCompletedSetsByExercise(
+  excludeLogId?: string,
+): Promise<Record<string, WorkoutSet[]>> {
+  const logs = await getAllWorkoutLogs(); // 已依 createdAt 由新到舊排序
+  const latestMap: Record<string, WorkoutSet[]> = {};
+
+  for (const log of logs) {
+    if (excludeLogId && log.id === excludeLogId) continue;
+    for (const exLog of log.exercises) {
+      if (latestMap[exLog.exerciseId]) continue;
+      const completedSets = exLog.sets.filter((s) => s.completed);
+      if (completedSets.length > 0) {
+        latestMap[exLog.exerciseId] = completedSets;
+      }
+    }
+  }
+
+  return latestMap;
 }
 
 // ==========================================
