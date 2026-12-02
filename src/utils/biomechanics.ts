@@ -866,7 +866,10 @@ export function getFrameAngleOverlays(
         idx.shoulder,
         idx.elbow,
       );
-      const forearmDev = calcVerticalAngle(pts, use3D, idx.wrist, idx.elbow);
+      const forearmDev3D = calcVerticalAngle(pts, use3D, idx.wrist, idx.elbow);
+      const forearmDev2D = calculateVerticalDeviation(wrist, elbow);
+      const forearmDev = Math.min(forearmDev3D, forearmDev2D);
+      const isBottomPhase = elbowAngle <= 115;
 
       if (isVisible([idx.shoulder, idx.elbow, idx.wrist])) {
         overlays.push({
@@ -876,8 +879,8 @@ export function getFrameAngleOverlays(
           pointA: shoulder,
           pointB: wrist,
           angle: round1(elbowAngle),
-          idealRange: [45, 85],
-          status: elbowAngle < 40 ? 'WARNING' : 'OPTIMAL',
+          idealRange: [45, 95],
+          status: elbowAngle < 38 ? 'WARNING' : 'OPTIMAL',
         });
       }
       if (isVisible([idx.hip, idx.shoulder, idx.elbow])) {
@@ -889,7 +892,10 @@ export function getFrameAngleOverlays(
           pointB: elbow,
           angle: round1(shoulderAngle),
           idealRange: [30, 75],
-          status: evaluateStatus(shoulderAngle, [30, 75], 12),
+          // 頂端鎖定時手臂垂直於軀幹（自然 ~90°），僅在下放階段評估手肘外開
+          status: isBottomPhase
+            ? evaluateStatus(shoulderAngle, [30, 75], 12)
+            : 'OPTIMAL',
         });
       }
       if (isVisible([idx.elbow, idx.wrist])) {
@@ -900,8 +906,8 @@ export function getFrameAngleOverlays(
           pointA: verticalRefFromElbow,
           pointB: wrist,
           angle: round1(forearmDev),
-          idealRange: [0, 20],
-          status: evaluateStatus(forearmDev, [0, 20], 10),
+          idealRange: [0, 22],
+          status: evaluateStatus(forearmDev, [0, 22], 12),
         });
       }
       break;
@@ -1421,7 +1427,9 @@ function extractPrimaryVerticalSignal(
 
 /**
  * 自動切分有效動作次數（Rep 1, Rep 2...）
- * 起槓前與放槓後的靜止/調整片段不納入 Rep 區間，將標記為 SETUP
+ * 依據動作生物力學方向固定識別「下放最低點（波谷）」與「推起頂點（波峰）」：
+ * - 即使影片從底端開始或最後一下尚在推起中結束，仍能完整識別有效次數
+ * - 僅將真正的起槓前/放槓後靜止區間標記為 SETUP，不誤吞有效動作
  */
 export function segmentRepetitions(
   frames: FramePoseData[],
@@ -1430,57 +1438,47 @@ export function segmentRepetitions(
   if (frames.length < 8) return [];
 
   const signal = extractPrimaryVerticalSignal(frames, archetype);
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const v of signal) {
-    if (v < minY) minY = v;
-    if (v > maxY) maxY = v;
-  }
+  const sortedSig = [...signal].sort((a, b) => a - b);
+  const p5 = sortedSig[Math.floor((sortedSig.length - 1) * 0.05)];
+  const p95 = sortedSig[Math.floor((sortedSig.length - 1) * 0.95)];
+  const amplitude = p95 - p5;
 
-  const amplitude = maxY - minY;
-  if (amplitude < 0.04) {
+  if (amplitude < 0.035) {
     return [];
   }
 
-  // 判斷動作是「高→低→高」(如臥推、深蹲) 還是「低→高→低」(如彎舉、從地面起拉)
-  const leadCount = Math.max(2, Math.floor(signal.length * 0.15));
-  const startBaseline = medianValue(signal.slice(0, leadCount));
-  const midY = (minY + maxY) / 2;
-  const startsAtTop = startBaseline <= midY;
+  // 依據動作力學特性決定「反轉點 (TURN)」方向，避免影片從底端起拍時方向誤判
+  // 影像座標 +Y 朝下：臥推/深蹲/硬舉的底端是 Y 最大值；肩推/拉類/孤立彎舉的頂峰是 Y 最小值
+  const turnIsMaxY =
+    archetype === 'HORIZONTAL_PUSH' ||
+    archetype === 'SQUAT' ||
+    archetype === 'HINGE' ||
+    archetype === 'CUSTOM';
 
-  // 將信號統一正規化為「0 = 起始端點、amplitude = 反轉端點（波谷/頂峰）」
-  const excursion = signal.map((v) => (startsAtTop ? v - minY : maxY - v));
-  const prominenceThreshold = amplitude * 0.28;
+  // 正規化為 excursion：0 = 起始/鎖定端點，越大 = 越接近反轉點（臥推觸胸 / 深蹲最底）
+  const excursion = signal.map((v) =>
+    turnIsMaxY ? v - p5 : p95 - v,
+  );
+  const prominenceThreshold = amplitude * 0.22;
 
-  // 狀態機抓取交替的「起始端點 (LOW)」與「反轉端點 (HIGH)」
+  // 1. 先找出所有交替的局部極值（START = 鎖定高點，TURN = 下放最低點）
   const extrema: Array<{ index: number; type: 'START' | 'TURN'; val: number }> =
     [];
-  let seeking: 'TURN' | 'START' = 'TURN';
-  let candidateIdx = 0;
-  let candidateVal = excursion[0];
 
-  // 先找第一個真正的起始低點（在進入第一個反轉點前）
-  let minBeforeFirstTurnIdx = 0;
-  let minBeforeFirstTurnVal = excursion[0];
+  // 判斷初始狀態：若開頭就已在反轉端附近（例如影片直接從觸胸底端開始），先找第一個 START
+  const initialExcursion = excursion[0];
+  let seeking: 'TURN' | 'START' =
+    initialExcursion > amplitude * 0.55 ? 'START' : 'TURN';
+  let candidateIdx = 0;
+  let candidateVal = initialExcursion;
 
   for (let i = 1; i < excursion.length; i += 1) {
     const val = excursion[i];
     if (seeking === 'TURN') {
-      if (extrema.length === 0 && val < minBeforeFirstTurnVal) {
-        minBeforeFirstTurnVal = val;
-        minBeforeFirstTurnIdx = i;
-      }
       if (val > candidateVal) {
         candidateVal = val;
         candidateIdx = i;
       } else if (candidateVal - val >= prominenceThreshold) {
-        if (extrema.length === 0) {
-          extrema.push({
-            index: minBeforeFirstTurnIdx,
-            type: 'START',
-            val: minBeforeFirstTurnVal,
-          });
-        }
         extrema.push({ index: candidateIdx, type: 'TURN', val: candidateVal });
         seeking = 'START';
         candidateIdx = i;
@@ -1499,52 +1497,85 @@ export function segmentRepetitions(
     }
   }
 
-  // 收尾：若最後停在尋找 START 階段，補上最後一個回落點
-  if (seeking === 'START' && extrema.length > 0) {
-    const lastTurn = extrema[extrema.length - 1];
-    if (lastTurn.val - candidateVal >= prominenceThreshold * 0.65) {
+  // 補上最後一個尚未反轉回去的尾部極值（例如最後一下推起中影片就結束）
+  if (extrema.length > 0) {
+    const last = extrema[extrema.length - 1];
+    if (
+      seeking === 'TURN' &&
+      candidateVal - last.val >= prominenceThreshold * 0.75
+    ) {
+      extrema.push({ index: candidateIdx, type: 'TURN', val: candidateVal });
+    } else if (
+      seeking === 'START' &&
+      last.val - candidateVal >= prominenceThreshold * 0.35
+    ) {
       extrema.push({ index: candidateIdx, type: 'START', val: candidateVal });
     }
   }
 
+  // 2. 以每一個 TURN（下放最低點）為核心，向左右尋找最近的 START（推起頂點）切出完整 Rep
   const reps: RepBoundary[] = [];
-  const activeThreshold = amplitude * 0.08;
+  const staticTrimThreshold = amplitude * 0.08;
 
-  for (let i = 0; i + 2 < extrema.length; i += 1) {
-    const s = extrema[i];
-    const t = extrema[i + 1];
-    const e = extrema[i + 2];
-    if (s.type === 'START' && t.type === 'TURN' && e.type === 'START') {
-      // 稍微內縮兩端的靜止停留幀，精準避開起槓/放槓的 SETUP 靜止期
-      let trimmedStart = s.index;
+  for (let i = 0; i < extrema.length; i += 1) {
+    const cur = extrema[i];
+    if (cur.type !== 'TURN') continue;
+
+    // 過濾太淺的微小晃動（非真正下放）
+    if (cur.val < amplitude * 0.35) continue;
+
+    const prevStart = i > 0 && extrema[i - 1].type === 'START' ? extrema[i - 1] : null;
+    const nextStart =
+      i + 1 < extrema.length && extrema[i + 1].type === 'START'
+        ? extrema[i + 1]
+        : null;
+
+    // 若開頭就在底端但前面完全沒有下降段（例如 00:00 剛起槓瞬間），跳過不計為獨立 Rep
+    if (!prevStart && cur.index <= 2) continue;
+
+    let rawStartIdx = prevStart ? prevStart.index : 0;
+    let rawEndIdx = nextStart ? nextStart.index : frames.length - 1;
+
+    // 若這是最後一下且影片在尚未完全推直前就結束，確認有確實往上推起一段（或剛到底部）即保留
+    if (!nextStart) {
+      const tailEndVal = excursion[frames.length - 1];
+      const movedBackUp = cur.val - tailEndVal >= amplitude * 0.15;
+      if (!movedBackUp && frames.length - 1 - cur.index < 3) {
+        continue;
+      }
+    }
+
+    // 內縮首尾真正的靜止停留期（保留實際離心開始到向心鎖定）
+    const startBaseVal = prevStart ? prevStart.val : excursion[rawStartIdx];
+    while (
+      rawStartIdx < cur.index - 1 &&
+      excursion[rawStartIdx] - startBaseVal < staticTrimThreshold
+    ) {
+      rawStartIdx += 1;
+    }
+    rawStartIdx = Math.max(prevStart ? prevStart.index : 0, rawStartIdx - 1);
+
+    if (nextStart) {
+      const endBaseVal = nextStart.val;
       while (
-        trimmedStart < t.index - 1 &&
-        excursion[trimmedStart] - s.val < activeThreshold
+        rawEndIdx > cur.index + 1 &&
+        excursion[rawEndIdx] - endBaseVal < staticTrimThreshold
       ) {
-        trimmedStart += 1;
+        rawEndIdx -= 1;
       }
-      trimmedStart = Math.max(s.index, trimmedStart - 1);
+      rawEndIdx = Math.min(nextStart.index, rawEndIdx + 1);
+    }
 
-      let trimmedEnd = e.index;
-      while (
-        trimmedEnd > t.index + 1 &&
-        excursion[trimmedEnd] - e.val < activeThreshold
-      ) {
-        trimmedEnd -= 1;
-      }
-      trimmedEnd = Math.min(e.index, trimmedEnd + 1);
-
-      if (trimmedEnd - trimmedStart >= 3) {
-        reps.push({
-          repNumber: reps.length + 1,
-          startIndex: trimmedStart,
-          bottomIndex: t.index,
-          endIndex: trimmedEnd,
-          startFrame: frames[trimmedStart].frame,
-          bottomFrame: frames[t.index].frame,
-          endFrame: frames[trimmedEnd].frame,
-        });
-      }
+    if (rawEndIdx - rawStartIdx >= 3) {
+      reps.push({
+        repNumber: reps.length + 1,
+        startIndex: rawStartIdx,
+        bottomIndex: cur.index,
+        endIndex: rawEndIdx,
+        startFrame: frames[rawStartIdx].frame,
+        bottomFrame: frames[cur.index].frame,
+        endFrame: frames[rawEndIdx].frame,
+      });
     }
   }
 
@@ -1560,6 +1591,7 @@ function runArchetypeAnalyzer(
   frames: FramePoseData[],
   archetype: MovementArchetype,
   idx: SideIndices,
+  repBottomFrames?: number[],
 ): InternalArchetypeResult {
   let result: InternalArchetypeResult;
   switch (archetype) {
@@ -1570,7 +1602,7 @@ function runArchetypeAnalyzer(
       result = analyzeHinge(frames, idx);
       break;
     case 'HORIZONTAL_PUSH':
-      result = analyzeHorizontalPush(frames, idx);
+      result = analyzeHorizontalPush(frames, idx, repBottomFrames);
       break;
     case 'VERTICAL_PUSH':
       result = analyzeVerticalPush(frames, idx);
@@ -1644,16 +1676,20 @@ export function analyzeMovementBiomechanics(
   const activeRepFrames = validFrames.filter((f) => activeFrameSet.has(f.frame));
 
   // 3. 僅以有效次數內的影格計算整體生物力學指標（SETUP 不納入異常統計）
+  const allBottomFrames = repBoundaries.map((r) => r.bottomFrame);
   const overall = runArchetypeAnalyzer(
     activeRepFrames.length > 0 ? activeRepFrames : validFrames,
     archetype,
     idx,
+    allBottomFrames,
   );
 
   // 4. 逐次計算每次 Rep 的獨立指標，供右側面板按 Rep 切換檢視
   const reps: RepSummary[] = repBoundaries.map((rep) => {
     const repFrames = validFrames.slice(rep.startIndex, rep.endIndex + 1);
-    const repResult = runArchetypeAnalyzer(repFrames, archetype, idx);
+    const repResult = runArchetypeAnalyzer(repFrames, archetype, idx, [
+      rep.bottomFrame,
+    ]);
     return {
       repNumber: rep.repNumber,
       startFrame: rep.startFrame,
@@ -1991,13 +2027,20 @@ function analyzeHinge(
 function analyzeHorizontalPush(
   frames: FramePoseData[],
   idx: SideIndices,
+  repBottomFrames?: number[],
 ): InternalArchetypeResult {
-  const elbowAll: Array<{ frame: number; value: number }> = [];
-  const elbowReliable: Array<{ frame: number; value: number }> = [];
-  const shoulderAll: Array<{ frame: number; value: number }> = [];
-  const shoulderReliable: Array<{ frame: number; value: number }> = [];
-  const forearmAll: Array<{ frame: number; value: number }> = [];
-  const forearmReliable: Array<{ frame: number; value: number }> = [];
+  interface PushFrameMetrics {
+    frame: number;
+    elbow: number;
+    shoulder: number;
+    forearmDev: number;
+    elbowOk: boolean;
+    shoulderOk: boolean;
+    forearmOk: boolean;
+    isNearBottom: boolean;
+  }
+
+  const perFrame: PushFrameMetrics[] = [];
   const frameStatuses: Array<{
     frame: number;
     status: 'VALID' | 'WARNING' | 'INVALID';
@@ -2019,7 +2062,13 @@ function analyzeHorizontalPush(
       idx.shoulder,
       idx.elbow,
     );
-    const forearmDev = calcVerticalAngle(points, is3D, idx.wrist, idx.elbow);
+    // 前臂垂直度：比對 3D 與 2D 影像垂直偏角取較小值，避免腳底/仰拍視角單目深度誤差造成誤判
+    const forearmDev3D = calcVerticalAngle(points, is3D, idx.wrist, idx.elbow);
+    const forearmDev2D = calculateVerticalDeviation(
+      f.landmarks[idx.wrist],
+      f.landmarks[idx.elbow],
+    );
+    const forearmDev = Math.min(forearmDev3D, forearmDev2D);
 
     const elbowOk = areLandmarksReliable(f, [
       idx.shoulder,
@@ -2033,79 +2082,154 @@ function analyzeHorizontalPush(
     ]);
     const forearmOk = areLandmarksReliable(f, [idx.elbow, idx.wrist]);
 
-    elbowAll.push({ frame: f.frame, value: elbow });
-    if (elbowOk) elbowReliable.push({ frame: f.frame, value: elbow });
+    const isNearBottom = Boolean(
+      repBottomFrames &&
+        repBottomFrames.length > 0 &&
+        repBottomFrames.some((bf) => Math.abs(f.frame - bf) <= 10),
+    );
 
-    shoulderAll.push({ frame: f.frame, value: shoulder });
-    if (shoulderOk) shoulderReliable.push({ frame: f.frame, value: shoulder });
+    perFrame.push({
+      frame: f.frame,
+      elbow,
+      shoulder,
+      forearmDev,
+      elbowOk,
+      shoulderOk,
+      forearmOk,
+      isNearBottom,
+    });
 
-    forearmAll.push({ frame: f.frame, value: forearmDev });
-    if (forearmOk) forearmReliable.push({ frame: f.frame, value: forearmDev });
-
+    // 重要：臥推在頂端推直鎖定時手臂垂直於軀幹，∠Hip-Shoulder-Elbow 自然約 90°！
+    // 因此僅在下放階段（手肘彎曲 <= 115° 或接近波谷）才檢查肩外展外翻，不拿鎖定幀亮紅燈
+    const inBottomCheckPhase = elbow <= 115 || isNearBottom;
     let status: 'VALID' | 'WARNING' | 'INVALID' = 'VALID';
-    if ((shoulderOk && shoulder > 85) || (forearmOk && forearmDev > 30)) {
+    if (
+      (inBottomCheckPhase && shoulderOk && shoulder > 88) ||
+      (forearmOk && forearmDev > 38)
+    ) {
       status = 'INVALID';
-    } else if ((shoulderOk && shoulder > 75) || (forearmOk && forearmDev > 20)) {
+    } else if (
+      (inBottomCheckPhase && shoulderOk && shoulder > 78) ||
+      (forearmOk && forearmDev > 26)
+    ) {
       status = 'WARNING';
     }
     frameStatuses.push({ frame: f.frame, status });
   }
 
-  const elbowSamples = elbowReliable.length > 0 ? elbowReliable : elbowAll;
-  const shoulderSamples =
-    shoulderReliable.length > 0 ? shoulderReliable : shoulderAll;
-  const forearmSamples =
-    forearmReliable.length > 0 ? forearmReliable : forearmAll;
+  // 1. 下放深度（手肘最低點夾角）：嚴格只在每個 Rep 的最低點（波谷視窗內）評估
+  const elbowIdeal: [number, number] = [45, 95];
+  let bottomElbowValue = 0;
+  let bottomEvidenceFrames: number[] = [];
 
-  // P10 / P90 過濾遮擋單格異常值
-  const minElbow = getPercentileSample(elbowSamples, 10);
-  const maxShoulder = getPercentileSample(shoulderSamples, 90);
-  const avgForearm =
-    forearmSamples.reduce((sum, s) => sum + s.value, 0) / forearmSamples.length;
+  if (repBottomFrames && repBottomFrames.length > 0) {
+    const repMinValues: number[] = [];
+    const repBestFrames: number[] = [];
 
-  // 校準後臥推（水平推）理想範圍
-  const elbowIdeal: [number, number] = [45, 85];
+    for (const bf of repBottomFrames) {
+      const windowFrames = perFrame.filter((p) => Math.abs(p.frame - bf) <= 10);
+      const reliableWin = windowFrames.filter((p) => p.elbowOk);
+      const pool = reliableWin.length > 0 ? reliableWin : windowFrames;
+      if (pool.length === 0) continue;
+
+      // 取該 Rep 波谷視窗內真正的手肘最小折疊角
+      const best = pool.reduce((minItem, cur) =>
+        cur.elbow < minItem.elbow ? cur : minItem,
+      );
+      repMinValues.push(best.elbow);
+      repBestFrames.push(best.frame);
+    }
+
+    if (repMinValues.length > 0) {
+      bottomElbowValue =
+        repMinValues.reduce((sum, v) => sum + v, 0) / repMinValues.length;
+      bottomEvidenceFrames = repBestFrames.slice(0, 5);
+    }
+  }
+
+  if (bottomEvidenceFrames.length === 0) {
+    const elbowReliable = perFrame.filter((p) => p.elbowOk);
+    const pool = elbowReliable.length > 0 ? elbowReliable : perFrame;
+    const minSample = getPercentileSample(
+      pool.map((p) => ({ frame: p.frame, value: p.elbow })),
+      10,
+    );
+    bottomElbowValue = minSample.value;
+    bottomEvidenceFrames = [minSample.frame];
+  }
+
+  // 2. 肩關節外展角（手肘開合角度）：嚴格僅在下放/底端階段評估（排除鎖定 90° 誤判）
   const shoulderIdeal: [number, number] = [30, 75];
-  const forearmIdeal: [number, number] = [0, 20];
+  const bottomPhaseFrames = perFrame.filter(
+    (p) => p.isNearBottom || p.elbow <= 115,
+  );
+  const shoulderPoolRaw =
+    bottomPhaseFrames.length > 0 ? bottomPhaseFrames : perFrame;
+  const shoulderReliable = shoulderPoolRaw.filter((p) => p.shoulderOk);
+  const shoulderPool =
+    shoulderReliable.length > 0 ? shoulderReliable : shoulderPoolRaw;
+  const shoulderSamples = shoulderPool.map((p) => ({
+    frame: p.frame,
+    value: p.shoulder,
+  }));
+  // 以底端階段 P75 代表手肘開合角度（抗單格雜訊且不被鎖定幀干擾）
+  const repShoulderSample = getPercentileSample(shoulderSamples, 75);
+
+  const shoulderAbnormal = shoulderSamples
+    .filter((s) => s.value > shoulderIdeal[1])
+    .map((s) => ({ frame: s.frame, severity: s.value - shoulderIdeal[1] }));
+
+  // 3. 前臂垂直穩定度：在實際推舉與下放階段（手肘 <= 135°）計算平均偏角
+  const forearmIdeal: [number, number] = [0, 22];
+  const pressingFrames = perFrame.filter(
+    (p) => p.isNearBottom || p.elbow <= 135,
+  );
+  const forearmPoolRaw =
+    pressingFrames.length > 0 ? pressingFrames : perFrame;
+  const forearmReliable = forearmPoolRaw.filter((p) => p.forearmOk);
+  const forearmPool =
+    forearmReliable.length > 0 ? forearmReliable : forearmPoolRaw;
+  const forearmSamples = forearmPool.map((p) => ({
+    frame: p.frame,
+    value: p.forearmDev,
+  }));
+  const avgForearm =
+    forearmSamples.reduce((sum, s) => sum + s.value, 0) /
+    Math.max(1, forearmSamples.length);
+
+  const forearmAbnormal = forearmSamples
+    .filter((s) => s.value > forearmIdeal[1])
+    .map((s) => ({ frame: s.frame, severity: s.value - forearmIdeal[1] }));
 
   const metrics: BiomechanicalMetric[] = [
     {
       id: 'hpush-elbow-depth',
       name: `${idx.labelPrefix}手肘最低點夾角`,
-      value: round1(minElbow.value),
+      value: round1(bottomElbowValue),
       unit: '°',
       idealRange: elbowIdeal,
-      formulaDesc: '3D ∠Shoulder-Elbow-Wrist P10 離心最低點夾角',
+      formulaDesc: '3D ∠Shoulder-Elbow-Wrist 各次下放波谷最低點平均',
       confidence: computeConfidence(frames, [
         idx.shoulder,
         idx.elbow,
         idx.wrist,
       ]),
-      status: evaluateStatus(minElbow.value, elbowIdeal, 12),
-      evidenceFrames: pickRepresentativeFrames(
-        elbowSamples
-          .filter(
-            (s) => s.value < elbowIdeal[0] || s.value <= minElbow.value + 6,
-          )
-          .map((s) => ({ frame: s.frame, severity: 110 - s.value })),
-      ),
+      status: evaluateStatus(bottomElbowValue, elbowIdeal, 12),
+      evidenceFrames: bottomEvidenceFrames,
     },
     {
       id: 'hpush-shoulder-abduction',
       name: '肩關節最大外展角 (手肘外開)',
-      value: round1(maxShoulder.value),
+      value: round1(repShoulderSample.value),
       unit: '°',
       idealRange: shoulderIdeal,
-      formulaDesc: '3D ∠Hip-Shoulder-Elbow P90 最大外展角（>75° 易增加肩關節壓力）',
+      formulaDesc: '3D ∠Hip-Shoulder-Elbow 下放底端階段 P75（已排除頂端鎖定）',
       confidence: computeConfidence(frames, [idx.hip, idx.shoulder, idx.elbow]),
-      status: evaluateStatus(maxShoulder.value, shoulderIdeal, 12),
+      status: evaluateStatus(repShoulderSample.value, shoulderIdeal, 12),
       evidenceFrames: pickRepresentativeFrames(
-        shoulderSamples
-          .filter((s) => s.value > shoulderIdeal[1])
-          .map((s) => ({
-            frame: s.frame,
-            severity: s.value - shoulderIdeal[1],
-          })),
+        shoulderAbnormal.length > 0
+          ? shoulderAbnormal
+          : [{ frame: repShoulderSample.frame, severity: 10 }],
       ),
     },
     {
@@ -2114,16 +2238,13 @@ function analyzeHorizontalPush(
       value: round1(avgForearm),
       unit: '°',
       idealRange: forearmIdeal,
-      formulaDesc: '3D mean(∠(Elbow→Wrist, 垂直軸)) 檢查腕肘對齊',
+      formulaDesc: 'mean(∠(Elbow→Wrist, 垂直軸)) 推舉與下放階段平均偏角',
       confidence: computeConfidence(frames, [idx.elbow, idx.wrist]),
-      status: evaluateStatus(avgForearm, forearmIdeal, 10),
+      status: evaluateStatus(avgForearm, forearmIdeal, 12),
       evidenceFrames: pickRepresentativeFrames(
-        forearmSamples
-          .filter((s) => s.value > forearmIdeal[1])
-          .map((s) => ({
-            frame: s.frame,
-            severity: s.value - forearmIdeal[1],
-          })),
+        forearmAbnormal.length > 0
+          ? forearmAbnormal
+          : bottomEvidenceFrames.map((f) => ({ frame: f, severity: 5 })),
       ),
     },
   ];
