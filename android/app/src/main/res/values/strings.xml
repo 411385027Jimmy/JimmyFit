@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">IronFlow AI</string>
+    <string name="title_activity_main">IronFlow AI</string>
+    <string name="package_name">com.jimmyfit.ironflow</string>
+    <string name="custom_url_scheme">com.jimmyfit.ironflow</string>
+</resources>
