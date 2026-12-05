@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
-  Bot,
   CalendarDays,
   Check,
   Clock,
@@ -19,6 +18,7 @@ import {
   User,
   Zap,
 } from 'lucide-react';
+import { ShibaMascot } from '../../components/ShibaMascot';
 import { TactileRippleOption } from '../../components/TactileRippleOption';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { EXERCISES } from '../../data/exercises';
@@ -347,9 +347,7 @@ function CoachQuestionHeader({
         }}
         className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] dark:bg-[#1677FF]/15"
       >
-        <div className="w-7 h-7 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center shrink-0">
-          <Bot className="w-4 h-4" />
-        </div>
+        <ShibaMascot className="w-8 h-8 rounded-lg" alt="IronFlow 柴犬教練" />
         <span className="text-xs font-bold text-[#0066FF] dark:text-[#60A5FA] tracking-wide">
           {eyebrow}
         </span>
@@ -674,9 +672,12 @@ export function OnboardingWizard({
               initial={{ scale: 0.85, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 400, damping: 24 }}
-              className="w-12 h-12 mx-auto rounded-xl bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center"
+              className="w-14 h-14 mx-auto"
             >
-              <Sparkles className="w-6 h-6" />
+              <ShibaMascot
+                className="w-14 h-14 rounded-xl shadow-md"
+                alt="柴犬 AI 教練運算中"
+              />
             </motion.div>
             <h2 className="text-xl sm:text-2xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
               專屬課表運算中
@@ -999,9 +1000,7 @@ export function OnboardingWizard({
                 <ArrowLeft className="w-5 h-5" />
               </button>
             ) : (
-              <div className="w-8 h-8 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] flex items-center justify-center">
-                <Dumbbell className="w-4 h-4 text-white" />
-              </div>
+              <ShibaMascot className="w-8 h-8 rounded-lg" alt="IronFlow Logo" />
             )}
             <span className="text-xs font-mono tabular-nums font-bold text-[#6B7684] dark:text-[#9CA3AF]">
               STEP {step} / {TOTAL_STEPS}

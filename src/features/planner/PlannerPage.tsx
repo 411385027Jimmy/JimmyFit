@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
-  Bot,
   CheckCircle2,
   Dumbbell,
   Plus,
@@ -12,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { MuscleRecoveryHeatmap } from '../../components/MuscleRecoveryHeatmap';
+import { ShibaMascot } from '../../components/ShibaMascot';
 import { PAGE_TRANSITION } from '../../lib/motion';
 import { EXERCISES } from '../../data/exercises';
 import {
@@ -847,9 +847,7 @@ export function PlannerPage({
       {userProfile?.skipped && onRestartOnboarding && (
         <div className="p-4 rounded-xl bg-[#EFF6FF] dark:bg-[#1677FF]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center shrink-0">
-              <Bot className="w-4 h-4" />
-            </div>
+            <ShibaMascot className="w-10 h-10 rounded-lg" alt="柴犬 AI 教練" />
             <div className="space-y-0.5">
               <p className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6]">
                 尚未完成 AI 教練個人生理評估

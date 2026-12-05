@@ -130,7 +130,7 @@ export function PlanDayEditorSheet({
         </div>
 
         {/* Exercise Rows */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-white dark:bg-[#181A20]">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3 bg-white dark:bg-[#181A20]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF]">
               所有修改即時存入本機資料庫（共{' '}

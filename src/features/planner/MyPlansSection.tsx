@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { ShibaMascot } from '../../components/ShibaMascot';
 import type {
   Exercise,
   WorkoutPlan,
@@ -71,9 +72,10 @@ export function MyPlansSection({
         onClick={onOpenAiGenerator}
         className="w-full p-5 sm:p-6 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] hover:bg-[#EDF1F7] dark:hover:bg-[#1F222A] transition-[transform,background-color] duration-150 active:scale-[0.98] text-center space-y-2.5 cursor-pointer"
       >
-        <div className="w-11 h-11 mx-auto rounded-xl bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center">
-          <Sparkles className="w-5 h-5" />
-        </div>
+        <ShibaMascot
+          className="w-12 h-12 mx-auto rounded-xl shadow-xs"
+          alt="柴犬 AI 課表教練"
+        />
         <p className="text-base sm:text-lg font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
           「幫我建立專屬個人化課表」
         </p>

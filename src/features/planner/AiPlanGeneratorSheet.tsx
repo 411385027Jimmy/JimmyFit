@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { BottomSheetFrame } from '../../components/BottomSheet';
+import { ShibaMascot } from '../../components/ShibaMascot';
 import type {
   ExperienceLevel,
   MuscleFocusTag,
@@ -97,10 +98,8 @@ export function AiPlanGeneratorSheet({
     >
       {/* Header */}
       <div className="px-5 py-4 border-b border-[#E5E8EB] dark:border-white/[0.08] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-[#1677FF]/20 flex items-center justify-center text-[#0066FF] dark:text-[#4096FF]">
-            <Sparkles className="w-4 h-4" />
-          </div>
+        <div className="flex items-center gap-2.5">
+          <ShibaMascot className="w-9 h-9 rounded-lg" alt="柴犬 AI 課表助理" />
           <div>
             <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
               建立 AI 客製化課表
@@ -121,7 +120,7 @@ export function AiPlanGeneratorSheet({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-5">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-5">
         {/* Optional Plan Name */}
         <label className="space-y-1.5 block">
           <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF]">

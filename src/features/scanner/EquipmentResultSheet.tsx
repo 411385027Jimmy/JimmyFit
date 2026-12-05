@@ -73,7 +73,7 @@ export function EquipmentResultSheet({
       </div>
 
       {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-white dark:bg-[#181A20]">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-4 bg-white dark:bg-[#181A20]">
         {/* Primary & Synergist Muscles */}
         <div className="space-y-2">
           <p className="text-xs font-semibold text-[#6B7684] dark:text-[#9CA3AF]">

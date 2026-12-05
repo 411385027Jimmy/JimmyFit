@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Activity, BarChart3, Dumbbell, User } from 'lucide-react';
 import { NAV_SPRING, PAGE_TRANSITION } from '../lib/motion';
+import { ShibaMascot } from './ShibaMascot';
 
 export type NavTab = 'planner' | 'analyzer' | 'history' | 'profile';
 
@@ -52,9 +53,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
       <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-[#181A20] border-r border-[#E5E8EB] dark:border-white/[0.08] z-30">
         {/* Brand Header */}
         <div className="flex items-center gap-3 px-5 h-16 border-b border-[#E5E8EB] dark:border-white/[0.08]">
-          <div className="w-8 h-8 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] flex items-center justify-center">
-            <Dumbbell className="w-4 h-4 text-white" />
-          </div>
+          <ShibaMascot className="w-8 h-8 rounded-lg" alt="IronFlow Logo" />
           <div>
             <h1 className="text-base font-bold tracking-tight text-[#191F28] dark:text-[#F3F4F6]">
               IronFlow
@@ -105,9 +104,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
       {/* Mobile Top Header */}
       <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 h-14 bg-white/95 dark:bg-[#181A20]/90 backdrop-blur-md border-b border-[#E5E8EB] dark:border-white/[0.08]">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] flex items-center justify-center">
-            <Dumbbell className="w-4 h-4 text-white" />
-          </div>
+          <ShibaMascot className="w-8 h-8 rounded-lg" alt="IronFlow Logo" />
           <span className="text-base font-bold tracking-tight text-[#191F28] dark:text-[#F3F4F6]">
             IronFlow
           </span>
@@ -125,7 +122,6 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={PAGE_TRANSITION}
-            style={{ willChange: 'transform, opacity' }}
           >
             {children}
           </motion.div>
