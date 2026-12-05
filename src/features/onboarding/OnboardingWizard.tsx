@@ -60,21 +60,9 @@ type WizardPhase = 'questions' | 'calculating' | 'preview';
 const GENDER_OPTIONS: {
   id: Gender;
   title: string;
-  subtitle: string;
-  physiologyHint: string;
 }[] = [
-  {
-    id: 'male',
-    title: '男性',
-    subtitle: '以男性基礎代謝與上下肢肌群分佈進行評估',
-    physiologyHint: '標準推拉腿 / 上下肢容量配置',
-  },
-  {
-    id: 'female',
-    title: '女性',
-    subtitle: '依女性生理代謝與恢復特性優化訓練結構',
-    physiologyHint: '強化臀腿複合動作與下肢雕塑佔比',
-  },
+  { id: 'male', title: '男性' },
+  { id: 'female', title: '女性' },
 ];
 
 interface BodyFatPreset {
@@ -308,30 +296,23 @@ function BodyFatGraphic({
 const TITLE_START_DELAY = 0.14;
 const TITLE_CHAR_INTERVAL = 0.058;
 
-function getSubtitleDelay(title: string): number {
-  const len = Array.from(title).length;
-  return TITLE_START_DELAY + Math.min(len * TITLE_CHAR_INTERVAL, 1.05) + 0.14;
-}
-
 function getOptionsBaseDelay(title: string): number {
-  return getSubtitleDelay(title) + 0.18;
+  const len = Array.from(title).length;
+  return TITLE_START_DELAY + Math.min(len * TITLE_CHAR_INTERVAL, 1.05) + 0.16;
 }
 
 function CoachQuestionHeader({
   eyebrow,
   title,
-  subtitle,
 }: {
   eyebrow: string;
   title: string;
-  subtitle: string;
 }) {
   const titleChars = Array.from(title);
   const typingDuration = Math.min(
     titleChars.length * TITLE_CHAR_INTERVAL,
     1.05,
   );
-  const subtitleDelay = getSubtitleDelay(title);
 
   return (
     <div className="space-y-3.5">
@@ -355,59 +336,40 @@ function CoachQuestionHeader({
       </motion.div>
 
       {/* 2. Visual-novel / Text-game narrator per-character subtitle pop-in */}
-      <div className="space-y-2.5">
-        <h1
-          aria-label={title}
-          className="text-2xl sm:text-[28px] font-extrabold text-[#191F28] dark:text-[#F3F4F6] tracking-tight leading-snug"
-        >
-          {titleChars.map((ch, idx) => (
-            <motion.span
-              key={`${idx}-${ch}`}
-              aria-hidden="true"
-              initial={{ opacity: 0, y: 16, scale: 0.72 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{
-                type: 'spring',
-                stiffness: 420,
-                damping: 20,
-                mass: 0.65,
-                delay: TITLE_START_DELAY + idx * TITLE_CHAR_INTERVAL,
-              }}
-              className="inline-block whitespace-pre"
-            >
-              {ch}
-            </motion.span>
-          ))}
+      <h1
+        aria-label={title}
+        className="text-2xl sm:text-[28px] font-extrabold text-[#191F28] dark:text-[#F3F4F6] tracking-tight leading-snug"
+      >
+        {titleChars.map((ch, idx) => (
           <motion.span
+            key={`${idx}-${ch}`}
             aria-hidden="true"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 1, 0, 1, 0, 1, 0] }}
+            initial={{ opacity: 0, y: 16, scale: 0.72 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{
-              delay: TITLE_START_DELAY,
-              duration: typingDuration + 0.65,
-              times: [0, 0.12, 0.3, 0.5, 0.7, 0.88, 1],
+              type: 'spring',
+              stiffness: 420,
+              damping: 20,
+              mass: 0.65,
+              delay: TITLE_START_DELAY + idx * TITLE_CHAR_INTERVAL,
             }}
-            className="inline-block w-[3px] h-[0.92em] ml-1 align-middle rounded-full bg-[#0066FF] dark:bg-[#1677FF]"
-          />
-        </h1>
-
-        {/* 3. Narrator dialogue subtitle pops up cleanly after title finishes */}
-        <motion.div
-          initial={{ opacity: 0, y: 14, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
+            className="inline-block whitespace-pre"
+          >
+            {ch}
+          </motion.span>
+        ))}
+        <motion.span
+          aria-hidden="true"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 1, 0, 1, 0, 1, 0] }}
           transition={{
-            type: 'spring',
-            stiffness: 340,
-            damping: 24,
-            delay: subtitleDelay,
+            delay: TITLE_START_DELAY,
+            duration: typingDuration + 0.65,
+            times: [0, 0.12, 0.3, 0.5, 0.7, 0.88, 1],
           }}
-          className="pl-3 border-l-[3px] border-[#0066FF] dark:border-[#1677FF] py-0.5"
-        >
-          <p className="text-sm text-[#4E5968] dark:text-[#B0B8C1] leading-relaxed font-medium">
-            {subtitle}
-          </p>
-        </motion.div>
-      </div>
+          className="inline-block w-[3px] h-[0.92em] ml-1 align-middle rounded-full bg-[#0066FF] dark:bg-[#1677FF]"
+        />
+      </h1>
     </div>
   );
 }
@@ -1046,10 +1008,9 @@ export function OnboardingWizard({
                 <CoachQuestionHeader
                   eyebrow="IronFlow AI 個人評估"
                   title="嗨！先認識一下你的生理性別"
-                  subtitle="這將幫助我們精準計算你的基礎代謝率 (BMR)、蛋白質建議量與上下肢肌群配比。"
                 />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3">
                   {GENDER_OPTIONS.map((opt, idx) => {
                     const active = gender === opt.id;
                     return (
@@ -1063,38 +1024,21 @@ export function OnboardingWizard({
                           setValidationError(null);
                           scheduleAutoAdvance(2);
                         }}
-                        className="p-5"
+                        className="p-6 text-center"
                       >
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <div
-                              className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                                active
-                                  ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
-                                  : 'bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]'
-                              }`}
-                            >
-                              <User className="w-5 h-5" />
-                            </div>
-                            {active && (
-                              <span className="w-6 h-6 rounded-full bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center">
-                                <Check className="w-3.5 h-3.5" />
-                              </span>
-                            )}
+                        <div className="flex flex-col items-center justify-center gap-3">
+                          <div
+                            className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                              active
+                                ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
+                                : 'bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]'
+                            }`}
+                          >
+                            <User className="w-6 h-6" />
                           </div>
-                          <div className="space-y-1">
-                            <p className="text-lg font-bold text-[#191F28] dark:text-[#F3F4F6]">
-                              {opt.title}
-                            </p>
-                            <p className="text-xs text-[#4E5968] dark:text-[#9CA3AF] leading-relaxed">
-                              {opt.subtitle}
-                            </p>
-                          </div>
-                          <div className="pt-1">
-                            <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-[#22252E] text-[#0066FF] dark:text-[#4096FF]">
-                              {opt.physiologyHint}
-                            </span>
-                          </div>
+                          <p className="text-lg font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                            {opt.title}
+                          </p>
                         </div>
                       </TactileRippleOption>
                     );
@@ -1121,7 +1065,6 @@ export function OnboardingWizard({
                 <CoachQuestionHeader
                   eyebrow="基礎生理數據"
                   title="你的年齡、身高與當前體重？"
-                  subtitle="40 歲以上會自動啟動關節保護與恢復組休強化；體重將同步建立你的第一筆體態紀錄。"
                 />
 
                 <motion.div
@@ -1201,7 +1144,7 @@ export function OnboardingWizard({
                     <label className="space-y-1.5 block">
                       <span className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF] flex items-center gap-1.5">
                         <Scale className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
-                        骨骼肌量 (kg · 選填，若有 InBody 數據可填寫)
+                        骨骼肌量 (kg · 選填)
                       </span>
                       <input
                         type="number"
@@ -1225,7 +1168,6 @@ export function OnboardingWizard({
                 <CoachQuestionHeader
                   eyebrow="體脂區間估算（選填）"
                   title="目前體態最接近哪個體脂區間？"
-                  subtitle="點選任一區間卡片即自動進入下一題；也可在下方輸入精確體脂率或直接略過。"
                 />
 
                 <div className="grid grid-cols-2 gap-3">
@@ -1324,7 +1266,6 @@ export function OnboardingWizard({
                 <CoachQuestionHeader
                   eyebrow="核心訓練目標"
                   title="接下來 8 週你最想達成什麼？"
-                  subtitle="系統會連動你的目標、性別與體脂參數，配置最佳複合動作比重與代謝密度。"
                 />
 
                 <div className="space-y-3">
@@ -1381,7 +1322,6 @@ export function OnboardingWizard({
                 <CoachQuestionHeader
                   eyebrow="訓練資歷評估"
                   title="你的重訓經驗等級？"
-                  subtitle="我們會依你的動作熟練度調整單日容量上限與組間恢復秒數。"
                 />
 
                 <div className="space-y-3">
@@ -1433,7 +1373,6 @@ export function OnboardingWizard({
                 <CoachQuestionHeader
                   eyebrow="每週訓練節奏"
                   title="每週預計練幾天？每次多長？"
-                  subtitle="拖動拉條可設定 20 分鐘至 2.5 小時，系統會自動計算最適合的分化與動作數。"
                 />
 
                 <div className="space-y-5">
@@ -1456,17 +1395,19 @@ export function OnboardingWizard({
                             }}
                             className="py-3.5 text-center"
                           >
-                            <div
-                              className={`text-xl font-bold font-mono tabular-nums ${
-                                active
-                                  ? 'text-[#0066FF] dark:text-[#4096FF]'
-                                  : 'text-[#191F28] dark:text-[#F3F4F6]'
-                              }`}
-                            >
-                              {d}
-                            </div>
-                            <div className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] mt-0.5">
-                              天/週
+                            <div className="flex flex-col items-center justify-center text-center">
+                              <div
+                                className={`text-xl font-bold font-mono tabular-nums ${
+                                  active
+                                    ? 'text-[#0066FF] dark:text-[#4096FF]'
+                                    : 'text-[#191F28] dark:text-[#F3F4F6]'
+                                }`}
+                              >
+                                {d}
+                              </div>
+                              <div className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] mt-0.5">
+                                天/週
+                              </div>
                             </div>
                           </TactileRippleOption>
                         );
@@ -1561,7 +1502,6 @@ export function OnboardingWizard({
                 <CoachQuestionHeader
                   eyebrow="最後一步 · 器材環境"
                   title="你平時在哪裡訓練？"
-                  subtitle="點選後將立即啟動 2.5 秒生理演算，為你生成可執行的專屬每週課表。"
                 />
 
                 <div className="space-y-3">

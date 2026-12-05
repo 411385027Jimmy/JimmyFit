@@ -88,7 +88,9 @@ export function TactileRippleOption({
         initial={pulseKey > 0 ? { scale: 0.95 } : false}
         animate={{ scale: 1 }}
         transition={{ type: 'spring', stiffness: 520, damping: 22, mass: 0.65 }}
-        className={`relative overflow-hidden w-full text-left rounded-xl border-2 transition-[background-color,border-color,box-shadow,color] duration-150 active:scale-[0.96] cursor-pointer select-none ${
+        className={`relative overflow-hidden w-full rounded-xl border-2 transition-[background-color,border-color,box-shadow,color] duration-150 active:scale-[0.96] cursor-pointer select-none ${
+          className.includes('text-center') ? '' : 'text-left'
+        } ${
           selected
             ? 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 border-[#0066FF] dark:border-[#1677FF] shadow-[0_0_0_4px_rgba(0,102,255,0.18)] dark:shadow-[0_0_0_4px_rgba(22,119,255,0.32)]'
             : 'bg-[#F4F6F8] dark:bg-[#181A20] border-transparent hover:bg-[#EDF1F7] dark:hover:bg-[#1F222A]'
