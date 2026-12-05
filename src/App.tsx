@@ -209,6 +209,7 @@ export function App() {
               userProfile={userProfile}
               planRefreshKey={planRefreshKey}
               onAnalyzeExercise={handleAnalyzeExercise}
+              onRestartOnboarding={handleRestartOnboarding}
             />
           )}
           {activeTab === 'analyzer' && (

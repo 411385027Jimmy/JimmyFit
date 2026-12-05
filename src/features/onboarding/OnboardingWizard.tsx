@@ -51,7 +51,7 @@ const MIN_DURATION = 20;
 const MAX_DURATION = 150;
 const DURATION_TICKS = [30, 60, 90, 120, 150] as const;
 const DAYS_OPTIONS = [2, 3, 4, 5, 6] as const;
-const AUTO_ADVANCE_DELAY_MS = 220;
+const AUTO_ADVANCE_DELAY_MS = 340;
 const CALC_DURATION_MS = 2500;
 
 type WizardPhase = 'questions' | 'calculating' | 'preview';
@@ -313,54 +313,88 @@ function CoachQuestionHeader({
   title: string;
   subtitle: string;
 }) {
+  const titleChars = Array.from(title);
+  const charInterval = 0.022;
+  const titleStartDelay = 0.08;
+  const subtitleDelay =
+    titleStartDelay + Math.min(titleChars.length * charInterval, 0.44) + 0.06;
+
   return (
-    <div className="space-y-3">
-      {/* 1. AI Coach Avatar pops in first */}
+    <div className="space-y-3.5">
+      {/* 1. Narrator / AI Coach Avatar pops in with playful spring */}
       <motion.div
-        initial={{ opacity: 0, scale: 0.85, y: 4 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
+        initial={{ opacity: 0, scale: 0.55, y: 8, rotate: -10 }}
+        animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
         transition={{
           type: 'spring',
           stiffness: 460,
-          damping: 26,
-          delay: 0,
+          damping: 20,
+          mass: 0.7,
         }}
-        className="inline-flex items-center gap-2"
+        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] dark:bg-[#1677FF]/15"
       >
-        <div className="w-8 h-8 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center shrink-0">
+        <div className="w-7 h-7 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center shrink-0">
           <Bot className="w-4 h-4" />
         </div>
-        <span className="text-xs font-bold text-[#0066FF] dark:text-[#4096FF] tracking-wide">
+        <span className="text-xs font-bold text-[#0066FF] dark:text-[#60A5FA] tracking-wide">
           {eyebrow}
         </span>
+        <span className="w-1.5 h-1.5 rounded-full bg-[#00C853] animate-pulse" />
       </motion.div>
 
-      {/* 2. Main title & subtitle glide up with 180ms stagger */}
-      <div className="space-y-1.5">
-        <motion.h1
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{
-            duration: 0.24,
-            delay: 0.08,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-          className="text-2xl sm:text-[26px] font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight leading-snug"
+      {/* 2. Visual-novel / Text-game narrator per-character subtitle pop-in */}
+      <div className="space-y-2.5">
+        <h1
+          aria-label={title}
+          className="text-2xl sm:text-[28px] font-extrabold text-[#191F28] dark:text-[#F3F4F6] tracking-tight leading-snug"
         >
-          {title}
-        </motion.h1>
-        <motion.p
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
+          {titleChars.map((ch, idx) => (
+            <motion.span
+              key={`${idx}-${ch}`}
+              aria-hidden="true"
+              initial={{ opacity: 0, y: 14, scale: 0.78 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{
+                type: 'spring',
+                stiffness: 520,
+                damping: 22,
+                mass: 0.55,
+                delay: titleStartDelay + idx * charInterval,
+              }}
+              className="inline-block whitespace-pre"
+            >
+              {ch}
+            </motion.span>
+          ))}
+          <motion.span
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 1, 0, 1, 0] }}
+            transition={{
+              delay: titleStartDelay,
+              duration: 1.1,
+              times: [0, 0.15, 0.45, 0.75, 1],
+            }}
+            className="inline-block w-[3px] h-[0.92em] ml-1 align-middle rounded-full bg-[#0066FF] dark:bg-[#1677FF]"
+          />
+        </h1>
+
+        {/* 3. Narrator dialogue subtitle pops up cleanly after title finishes */}
+        <motion.div
+          initial={{ opacity: 0, y: 14, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{
-            duration: 0.22,
-            delay: 0.26, // 180ms after main title
-            ease: [0.22, 1, 0.36, 1],
+            type: 'spring',
+            stiffness: 400,
+            damping: 24,
+            delay: subtitleDelay,
           }}
-          className="text-sm text-[#6B7684] dark:text-[#9CA3AF] leading-relaxed"
+          className="pl-3 border-l-[3px] border-[#0066FF] dark:border-[#1677FF] py-0.5"
         >
-          {subtitle}
-        </motion.p>
+          <p className="text-sm text-[#4E5968] dark:text-[#B0B8C1] leading-relaxed font-medium">
+            {subtitle}
+          </p>
+        </motion.div>
       </div>
     </div>
   );
@@ -1009,7 +1043,7 @@ export function OnboardingWizard({
                         key={opt.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.28}
+                        staggerBaseDelay={0.44}
                         onSelect={() => {
                           setGender(opt.id);
                           setValidationError(null);
@@ -1065,12 +1099,13 @@ export function OnboardingWizard({
                 />
 
                 <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0, y: 16, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{
-                    duration: 0.24,
-                    delay: 0.28,
-                    ease: [0.22, 1, 0.36, 1],
+                    type: 'spring',
+                    stiffness: 380,
+                    damping: 25,
+                    delay: 0.44,
                   }}
                   className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-4"
                 >
@@ -1177,7 +1212,7 @@ export function OnboardingWizard({
                         key={preset.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.28}
+                        staggerBaseDelay={0.44}
                         onSelect={() => {
                           setBodyFatPresetId(preset.id);
                           setBodyFatPct(String(preset.value));
@@ -1272,7 +1307,7 @@ export function OnboardingWizard({
                         key={opt.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.28}
+                        staggerBaseDelay={0.44}
                         onSelect={() => {
                           setGoal(opt.id);
                           setValidationError(null);
@@ -1329,7 +1364,7 @@ export function OnboardingWizard({
                         key={opt.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.28}
+                        staggerBaseDelay={0.44}
                         onSelect={() => {
                           setExperienceLevel(opt.id);
                           setValidationError(null);
@@ -1385,7 +1420,7 @@ export function OnboardingWizard({
                             key={d}
                             selected={active}
                             staggerIndex={idx}
-                            staggerBaseDelay={0.28}
+                            staggerBaseDelay={0.44}
                             onSelect={() => {
                               setDaysPerWeek(d);
                               setValidationError(null);
@@ -1506,7 +1541,7 @@ export function OnboardingWizard({
                         key={opt.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.28}
+                        staggerBaseDelay={0.44}
                         onSelect={() => {
                           setEnvironment(opt.id);
                           setValidationError(null);

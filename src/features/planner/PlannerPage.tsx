@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
+  Bot,
   CheckCircle2,
   Dumbbell,
   Plus,
@@ -85,6 +86,7 @@ interface PlannerPageProps {
     exerciseId: string,
     archetype?: MovementArchetype,
   ) => void;
+  onRestartOnboarding?: () => void;
 }
 
 function formatTodayHeader(): string {
@@ -144,6 +146,7 @@ export function PlannerPage({
   userProfile = null,
   planRefreshKey = 0,
   onAnalyzeExercise,
+  onRestartOnboarding,
 }: PlannerPageProps) {
   const [exercises, setExercises] = useState<Exercise[]>(EXERCISES);
   const [config, setConfig] = useState<PlannerConfig>(() => ({
@@ -840,6 +843,32 @@ export function PlannerPage({
 
   return (
     <div className="space-y-5 pb-20">
+      {/* Skipped Onboarding Recovery Banner */}
+      {userProfile?.skipped && onRestartOnboarding && (
+        <div className="p-4 rounded-xl bg-[#EFF6FF] dark:bg-[#1677FF]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center shrink-0">
+              <Bot className="w-4 h-4" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                尚未完成 AI 教練個人生理評估
+              </p>
+              <p className="text-xs text-[#4E5968] dark:text-[#B0B8C1]">
+                花 1 分鐘補填性別、年齡與體脂區間，立即算出每日蛋白質、TDEE 與專屬分化課表
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onRestartOnboarding}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer shrink-0 self-start sm:self-center"
+          >
+            開始對話評估
+          </button>
+        </div>
+      )}
+
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
         <div className="space-y-1">
