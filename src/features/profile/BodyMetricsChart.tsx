@@ -295,7 +295,7 @@ export function BodyMetricsChart({
     <div className="space-y-4">
       {/* Metric Curve Switcher + Active Point Readout */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white self-start">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#22252E] self-start">
           {METRIC_ORDER.map((key) => {
             const isActive = activeMetric === key;
             return (
@@ -306,14 +306,14 @@ export function BodyMetricsChart({
                 className={`relative px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-transform duration-150 active:scale-[0.97] cursor-pointer ${
                   isActive
                     ? 'text-white'
-                    : 'text-[#6B7684] hover:text-[#191F28]'
+                    : 'text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
                 }`}
               >
                 {isActive && (
                   <motion.div
                     layoutId="body-metric-chart-tab"
                     transition={NAV_SPRING}
-                    className="absolute inset-0 rounded-lg bg-[#0066FF]"
+                    className="absolute inset-0 rounded-lg bg-[#0066FF] dark:bg-[#1677FF]"
                   />
                 )}
                 <span className="relative z-10">
@@ -325,11 +325,11 @@ export function BodyMetricsChart({
         </div>
 
         {activePoint && (
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white text-xs self-start sm:self-center">
-            <span className="font-mono tabular-nums text-[#6B7684]">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-[#22252E] text-xs self-start sm:self-center">
+            <span className="font-mono tabular-nums text-[#6B7684] dark:text-[#9CA3AF]">
               {activePoint.date}
             </span>
-            <span className="font-mono tabular-nums font-bold text-[#0066FF]">
+            <span className="font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
               {activePoint.value.toFixed(1)} {meta.unit}
             </span>
           </div>
@@ -337,7 +337,7 @@ export function BodyMetricsChart({
       </div>
 
       {/* SVG Area Chart Stage */}
-      <div className="rounded-xl bg-white p-3 sm:p-4">
+      <div className="rounded-xl bg-white dark:bg-[#22252E] p-3 sm:p-4">
         {points.length === 0 ? (
           <div className="py-5 text-center space-y-3">
             <svg
@@ -347,8 +347,8 @@ export function BodyMetricsChart({
             >
               <defs>
                 <linearGradient id="emptyWaveGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0066FF" stopOpacity="0.24" />
-                  <stop offset="100%" stopColor="#0066FF" stopOpacity="0.02" />
+                  <stop offset="0%" stopColor="#1677FF" stopOpacity="0.24" />
+                  <stop offset="100%" stopColor="#1677FF" stopOpacity="0.02" />
                 </linearGradient>
               </defs>
               <path
@@ -358,17 +358,17 @@ export function BodyMetricsChart({
               <path
                 d="M 20 34 C 90 30, 130 40, 185 60 C 235 78, 285 74, 340 58"
                 fill="none"
-                stroke="#0066FF"
+                stroke="#1677FF"
                 strokeWidth="3"
                 strokeLinecap="round"
               />
-              <circle cx="20" cy="34" r="4" fill="#0066FF" />
-              <circle cx="105" cy="36" r="4" fill="#0066FF" />
-              <circle cx="185" cy="60" r="4.5" fill="#0066FF" />
-              <circle cx="265" cy="73" r="4" fill="#0066FF" />
-              <circle cx="340" cy="58" r="4" fill="#0066FF" />
+              <circle cx="20" cy="34" r="4" fill="#1677FF" />
+              <circle cx="105" cy="36" r="4" fill="#1677FF" />
+              <circle cx="185" cy="60" r="4.5" fill="#1677FF" />
+              <circle cx="265" cy="73" r="4" fill="#1677FF" />
+              <circle cx="340" cy="58" r="4" fill="#1677FF" />
             </svg>
-            <p className="text-xs font-medium text-[#6B7684]">
+            <p className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF]">
               尚無「{meta.label}」紀錄，新增資料後即可透過圖表檢視變化曲線。
             </p>
           </div>
@@ -387,8 +387,8 @@ export function BodyMetricsChart({
                 x2="0"
                 y2="1"
               >
-                <stop offset="0%" stopColor="#0066FF" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#0066FF" stopOpacity="0.01" />
+                <stop offset="0%" stopColor="#1677FF" stopOpacity="0.24" />
+                <stop offset="100%" stopColor="#1677FF" stopOpacity="0.01" />
               </linearGradient>
             </defs>
 
@@ -404,7 +404,8 @@ export function BodyMetricsChart({
                   y1={tick.y}
                   x2={width - padRight}
                   y2={tick.y}
-                  stroke="#EEF0F3"
+                  stroke="currentColor"
+                  strokeOpacity="0.1"
                   strokeDasharray="4 4"
                   strokeWidth="1"
                 />
@@ -428,7 +429,8 @@ export function BodyMetricsChart({
                 y1={padTop}
                 x2={activePoint.x}
                 y2={padTop + plotH}
-                stroke="#BFDBFE"
+                stroke="#1677FF"
+                strokeOpacity="0.35"
                 strokeWidth="1.5"
               />
             )}
@@ -443,7 +445,7 @@ export function BodyMetricsChart({
               <path
                 d={linePath}
                 fill="none"
-                stroke="#0066FF"
+                stroke="#1677FF"
                 strokeWidth="3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -466,7 +468,6 @@ export function BodyMetricsChart({
                   className="cursor-pointer"
                   onClick={() => setSelectedDate(pt.date)}
                 >
-                  {/* Generous transparent tap target */}
                   <circle cx={pt.x} cy={pt.y} r="16" fill="transparent" />
 
                   {isSelected && (
@@ -474,16 +475,16 @@ export function BodyMetricsChart({
                       cx={pt.x}
                       cy={pt.y}
                       r="9"
-                      fill="#0066FF"
-                      fillOpacity="0.16"
+                      fill="#1677FF"
+                      fillOpacity="0.2"
                     />
                   )}
                   <circle
                     cx={pt.x}
                     cy={pt.y}
                     r={isSelected ? 5.5 : 4}
-                    fill={isSelected ? '#0066FF' : '#FFFFFF'}
-                    stroke="#0066FF"
+                    fill={isSelected ? '#1677FF' : '#FFFFFF'}
+                    stroke="#1677FF"
                     strokeWidth="2.5"
                   />
 
@@ -492,7 +493,7 @@ export function BodyMetricsChart({
                       x={pt.x}
                       y={height - 8}
                       textAnchor="middle"
-                      fill={isSelected ? '#0066FF' : '#8B95A1'}
+                      fill={isSelected ? '#1677FF' : '#8B95A1'}
                       fontWeight={isSelected ? 700 : 500}
                       fontSize="11"
                       fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
@@ -511,18 +512,18 @@ export function BodyMetricsChart({
       <div
         className={`px-3.5 py-3 rounded-xl text-xs leading-relaxed font-medium flex items-start gap-2.5 ${
           insight.tone === 'positive'
-            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+            ? 'bg-emerald-50 dark:bg-[#00C853]/12 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-[#00C853]/30'
             : insight.tone === 'attention'
-              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-              : 'bg-white text-[#4E5968]'
+              ? 'bg-amber-50 dark:bg-amber-500/12 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-500/30'
+              : 'bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]'
         }`}
       >
         {insight.tone === 'positive' ? (
-          <TrendingUp className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          <TrendingUp className="w-4 h-4 text-[#00C853] shrink-0 mt-0.5" />
         ) : insight.tone === 'attention' ? (
-          <TrendingDown className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <TrendingDown className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
         ) : (
-          <Sparkles className="w-4 h-4 text-[#0066FF] shrink-0 mt-0.5" />
+          <Sparkles className="w-4 h-4 text-[#0066FF] dark:text-[#4096FF] shrink-0 mt-0.5" />
         )}
         <span>{insight.text}</span>
       </div>

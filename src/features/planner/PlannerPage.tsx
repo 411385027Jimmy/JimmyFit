@@ -841,15 +841,15 @@ export function PlannerPage({
   return (
     <div className="space-y-5 pb-20">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-xl bg-[#F4F6F8]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
         <div className="space-y-1">
-          <p className="text-xs font-mono tabular-nums font-bold text-[#0066FF]">
+          <p className="text-xs font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
             {formatTodayHeader()}
           </p>
-          <h2 className="text-xl font-bold text-[#191F28] tracking-tight">
+          <h2 className="text-xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
             今日課表
           </h2>
-          <p className="text-sm text-[#6B7684]">
+          <p className="text-sm text-[#6B7684] dark:text-[#9CA3AF]">
             管理多套週課表、自由編輯單日動作，或隨時呼叫 AI 客製化排課
           </p>
         </div>
@@ -858,7 +858,7 @@ export function PlannerPage({
           <button
             type="button"
             onClick={() => setScannerOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             <ScanLine className="w-3.5 h-3.5" />
             掃描器材
@@ -868,16 +868,16 @@ export function PlannerPage({
             onClick={() => setShowRecoveryMap((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer border ${
               showRecoveryMap
-                ? 'bg-[#EFF6FF] text-[#0066FF] border-[#BFDBFE]'
-                : 'bg-white hover:bg-[#EDF1F7] text-[#333D4B] border-transparent'
+                ? 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 text-[#0066FF] dark:text-[#4096FF] border-[#BFDBFE] dark:border-[#1677FF]/40'
+                : 'bg-white dark:bg-[#22252E] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] text-[#333D4B] dark:text-[#E5E7EB] border-transparent'
             }`}
           >
-            <Activity className="w-3.5 h-3.5 text-[#16A34A]" />
+            <Activity className="w-3.5 h-3.5 text-[#00C853]" />
             {showRecoveryMap ? '收合肌群熱圖' : '肌群恢復熱圖'}
           </button>
-          <span className="text-xs font-medium text-[#4E5968] bg-white px-3 py-2 rounded-lg">
+          <span className="text-xs font-medium text-[#4E5968] dark:text-[#9CA3AF] bg-white dark:bg-[#22252E] px-3 py-2 rounded-lg">
             動作庫{' '}
-            <span className="font-mono tabular-nums font-bold text-[#191F28]">
+            <span className="font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6]">
               {exercises.length}
             </span>{' '}
             項
@@ -885,7 +885,7 @@ export function PlannerPage({
           <button
             type="button"
             onClick={() => setShowWizard((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-[#EDF1F7] text-[#333D4B] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-[#22252E] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] text-[#333D4B] dark:text-[#E5E7EB] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             {showWizard ? '收合快速排課' : '快速排課'}
@@ -932,9 +932,9 @@ export function PlannerPage({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={PAGE_TRANSITION}
-            className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-medium flex items-center gap-2"
+            className="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-[#00C853]/12 border border-emerald-200 dark:border-[#00C853]/30 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-medium flex items-center gap-2"
           >
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#00C853] shrink-0" />
             <span>{statusNotice}</span>
           </motion.div>
         )}
@@ -985,20 +985,20 @@ export function PlannerPage({
       {session ? (
         <section className="space-y-4">
           {/* Workout Summary Bar (Asymmetric Progress + Inline Telemetry) */}
-          <div className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] space-y-4">
+          <div className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base sm:text-lg font-bold text-[#191F28]">
+                  <h3 className="text-base sm:text-lg font-bold text-[#191F28] dark:text-[#F3F4F6]">
                     {session.title}
                   </h3>
                   {session.completedAt && (
-                    <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-[#00C853]/15 text-emerald-700 dark:text-[#00C853] border border-emerald-200 dark:border-[#00C853]/30">
                       已完成
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-[#6B7684]">
+                <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF]">
                   <span className="font-mono tabular-nums">{session.date}</span>{' '}
                   · {GOAL_PRESCRIPTIONS[session.config.goal].label} ·{' '}
                   {ENVIRONMENT_LABELS[session.config.environment]}
@@ -1006,21 +1006,25 @@ export function PlannerPage({
               </div>
 
               <div className="flex items-center gap-2 self-start sm:self-center">
-                <div className="flex items-center divide-x divide-[#E5E8EB] bg-white rounded-lg px-1 py-2">
+                <div className="flex items-center divide-x divide-[#E5E8EB] dark:divide-white/10 bg-white dark:bg-[#22252E] rounded-lg px-1 py-2">
                   <div className="px-3">
-                    <div className="text-[11px] text-[#6B7684]">累積容量</div>
-                    <div className="text-sm font-mono tabular-nums font-bold text-[#191F28]">
+                    <div className="text-[11px] text-[#6B7684] dark:text-[#9CA3AF]">
+                      累積容量
+                    </div>
+                    <div className="text-sm font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6]">
                       {stats.totalVolumeKg.toLocaleString()}{' '}
-                      <span className="text-xs font-normal text-[#6B7684]">
+                      <span className="text-xs font-normal text-[#6B7684] dark:text-[#9CA3AF]">
                         kg
                       </span>
                     </div>
                   </div>
                   <div className="px-3">
-                    <div className="text-[11px] text-[#6B7684]">動作數量</div>
-                    <div className="text-sm font-mono tabular-nums font-bold text-[#191F28]">
+                    <div className="text-[11px] text-[#6B7684] dark:text-[#9CA3AF]">
+                      動作數量
+                    </div>
+                    <div className="text-sm font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6]">
                       {session.items.length}{' '}
-                      <span className="text-xs font-normal text-[#6B7684]">
+                      <span className="text-xs font-normal text-[#6B7684] dark:text-[#9CA3AF]">
                         項
                       </span>
                     </div>
@@ -1031,7 +1035,7 @@ export function PlannerPage({
                   onClick={() => setScannerOpen(true)}
                   title="AI 鏡頭掃描健身器材"
                   aria-label="AI 鏡頭掃描健身器材"
-                  className="p-2 rounded-lg bg-[#EFF6FF] hover:bg-blue-100 text-[#0066FF] border border-[#BFDBFE] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                  className="p-2 rounded-lg bg-[#EFF6FF] dark:bg-[#1677FF]/20 hover:bg-blue-100 dark:hover:bg-[#1677FF]/30 text-[#0066FF] dark:text-[#4096FF] border border-[#BFDBFE] dark:border-[#1677FF]/40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
                 >
                   <ScanLine className="w-4 h-4" />
                 </button>
@@ -1043,7 +1047,7 @@ export function PlannerPage({
                   }}
                   title="關閉目前訓練畫面"
                   aria-label="關閉目前訓練畫面"
-                  className="p-2 rounded-lg bg-white hover:bg-red-50 text-[#6B7684] hover:text-red-600 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
+                  className="p-2 rounded-lg bg-white dark:bg-[#22252E] hover:bg-red-50 dark:hover:bg-red-500/15 text-[#6B7684] dark:text-[#9CA3AF] hover:text-red-600 dark:hover:text-red-400 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1053,14 +1057,16 @@ export function PlannerPage({
             {/* Primary Set Progress Bar */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[#4E5968]">今日組數進度</span>
-                <span className="font-mono tabular-nums font-bold text-[#0066FF]">
+                <span className="font-medium text-[#4E5968] dark:text-[#9CA3AF]">
+                  今日組數進度
+                </span>
+                <span className="font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
                   {stats.completedSets} / {stats.totalSets} 組
                 </span>
               </div>
-              <div className="h-2 rounded-full bg-[#E5E8EB] overflow-hidden">
+              <div className="h-2 rounded-full bg-[#E5E8EB] dark:bg-white/10 overflow-hidden">
                 <div
-                  className="h-full bg-[#0066FF] rounded-full transition-all duration-300"
+                  className="h-full bg-[#0066FF] dark:bg-[#1677FF] rounded-full transition-all duration-300"
                   style={{
                     width: `${stats.totalSets > 0 ? Math.round((stats.completedSets / stats.totalSets) * 100) : 0}%`,
                   }}
@@ -1071,9 +1077,9 @@ export function PlannerPage({
 
           {/* Exercise Cards */}
           {session.items.length === 0 ? (
-            <div className="p-8 rounded-xl bg-[#F4F6F8] border border-dashed border-[#D1D6DB] text-center space-y-3">
+            <div className="p-8 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] border border-dashed border-[#D1D6DB] dark:border-white/15 text-center space-y-3">
               <Dumbbell className="w-7 h-7 text-[#8B95A1] mx-auto" />
-              <p className="text-sm text-[#6B7684]">
+              <p className="text-sm text-[#6B7684] dark:text-[#9CA3AF]">
                 目前課表沒有動作，請點擊下方按鈕新增或重新排課。
               </p>
             </div>
@@ -1143,14 +1149,14 @@ export function PlannerPage({
       ) : (
         !showWizard &&
         plans.length === 0 && (
-          <div className="p-8 rounded-xl bg-[#F4F6F8] border border-dashed border-[#D1D6DB] text-center space-y-3">
-            <p className="text-sm text-[#4E5968]">
+          <div className="p-8 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] border border-dashed border-[#D1D6DB] dark:border-white/15 text-center space-y-3">
+            <p className="text-sm text-[#4E5968] dark:text-[#9CA3AF]">
               尚未建立今日課表，點擊下方按鈕開始排課。
             </p>
             <button
               type="button"
               onClick={() => setShowWizard(true)}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               設定今日課表
             </button>

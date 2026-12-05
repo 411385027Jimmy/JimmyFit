@@ -10,8 +10,24 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="IronFlow" />
     <title>IronFlow AI | 生物力學與智能健身儀表板</title>
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('ironflow-theme-mode') || 'auto';
+          var isDark =
+            mode === 'dark' ||
+            (mode === 'auto' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute('content', '#0D0E12');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-white text-[#191F28] antialiased selection:bg-blue-100 selection:text-blue-900">
+  <body class="bg-white dark:bg-[#0D0E12] text-[#191F28] dark:text-[#F3F4F6] antialiased selection:bg-blue-100 dark:selection:bg-[#1677FF]/30 selection:text-blue-900 dark:selection:text-blue-200">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

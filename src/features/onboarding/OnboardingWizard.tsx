@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   Award,
+  Bot,
+  CalendarDays,
   Check,
   Clock,
   Dumbbell,
@@ -14,22 +16,114 @@ import {
   Scale,
   Sparkles,
   TrendingUp,
+  User,
   Zap,
 } from 'lucide-react';
-import type { ExperienceLevel, UserProfile } from '../../types/fitness';
-import { formatDurationLabel } from '../planner/planGenerator';
+import { TactileRippleOption } from '../../components/TactileRippleOption';
+import { ThemeToggle } from '../../components/ThemeToggle';
+import { EXERCISES } from '../../data/exercises';
+import type {
+  ExperienceLevel,
+  Gender,
+  UserProfile,
+  WorkoutPlan,
+} from '../../types/fitness';
+import {
+  computePhysiologyTargets,
+  type PhysiologyTargets,
+} from '../../utils/physiology';
+import {
+  formatDurationLabel,
+  generateWeeklyWorkoutPlan,
+} from '../planner/planGenerator';
 import type { TrainingEnvironment, TrainingGoal } from '../planner/types';
 
 export interface OnboardingWizardProps {
-  onComplete: (profile: UserProfile) => Promise<void> | void;
+  onComplete: (
+    profile: UserProfile,
+    preGeneratedPlan?: WorkoutPlan,
+  ) => Promise<void> | void;
   onSkip: () => void;
 }
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 7;
 const MIN_DURATION = 20;
 const MAX_DURATION = 150;
 const DURATION_TICKS = [30, 60, 90, 120, 150] as const;
 const DAYS_OPTIONS = [2, 3, 4, 5, 6] as const;
+const AUTO_ADVANCE_DELAY_MS = 220;
+const CALC_DURATION_MS = 2500;
+
+type WizardPhase = 'questions' | 'calculating' | 'preview';
+
+const GENDER_OPTIONS: {
+  id: Gender;
+  title: string;
+  subtitle: string;
+  physiologyHint: string;
+}[] = [
+  {
+    id: 'male',
+    title: '男性',
+    subtitle: '以男性基礎代謝與上下肢肌群分佈進行評估',
+    physiologyHint: '標準推拉腿 / 上下肢容量配置',
+  },
+  {
+    id: 'female',
+    title: '女性',
+    subtitle: '依女性生理代謝與恢復特性優化訓練結構',
+    physiologyHint: '強化臀腿複合動作與下肢雕塑佔比',
+  },
+];
+
+interface BodyFatPreset {
+  id: string;
+  value: number;
+  label: string;
+  rangeText: string;
+  descMale: string;
+  descFemale: string;
+  level: 1 | 2 | 3 | 4;
+}
+
+const BODY_FAT_PRESETS: BodyFatPreset[] = [
+  {
+    id: 'bf-12',
+    value: 12,
+    label: '12%',
+    rangeText: '精實線條型',
+    descMale: '腹肌與肩臂線條清晰可見',
+    descFemale: '運動員級精實線條（約 16–19%）',
+    level: 1,
+  },
+  {
+    id: 'bf-18',
+    value: 18,
+    label: '18%',
+    rangeText: '健康標準型',
+    descMale: '身形勻稱，微見核心輪廓',
+    descFemale: '體態緊實勻稱（約 20–24%）',
+    level: 2,
+  },
+  {
+    id: 'bf-25',
+    value: 25,
+    label: '25%',
+    rangeText: '微肉儲備型',
+    descMale: '腰腹略有脂肪覆蓋，適合同步減脂增肌',
+    descFemale: '腰臀柔和曲線，適合提升代謝密度',
+    level: 3,
+  },
+  {
+    id: 'bf-32',
+    value: 32,
+    label: '30%+',
+    rangeText: '減脂啟動型',
+    descMale: '優先安排大肌群複合與高耗能循環',
+    descFemale: '優先安排下肢大肌群與漸進式代謝訓練',
+    level: 4,
+  },
+];
 
 const GOAL_OPTIONS: {
   id: TrainingGoal;
@@ -55,8 +149,8 @@ const GOAL_OPTIONS: {
   {
     id: 'fat_loss',
     title: '減脂體態重組',
-    desc: '維持肌肉量同時拉高訓練密度，縮短組間休息提升代謝消耗',
-    tag: '12–15 下 · 高密度',
+    desc: '維持肌肉量同時拉高訓練密度，提高複合動作與代謝消耗',
+    tag: '12–15 下 · 高代謝',
     icon: Flame,
   },
 ];
@@ -70,7 +164,7 @@ const EXPERIENCE_OPTIONS: {
   {
     id: 'beginner',
     title: '新手入門',
-    desc: '接觸重訓未滿 6 個月，重點建立動作模式與基礎肌耐力',
+    desc: '接觸重訓未滿 6 個月，自動配置漸進容量上限與充裕組休',
     icon: TrendingUp,
   },
   {
@@ -114,19 +208,181 @@ const ENVIRONMENT_OPTIONS: {
 ];
 
 const ANALYSIS_STEPS = [
-  '評估訓練目標、經驗等級與恢復週期',
-  '篩選適配器材並編排每週分化課表',
-  '同步初始體態數據與力量基準線',
+  '演算性別、年齡與身體組成的基礎代謝 (BMR / TDEE)',
+  '校正每日蛋白質需求與安全恢復週容量上限',
+  '配對可用器材與肌群分化，生成個人化每週課表',
 ];
+
+function useRollingNumber(
+  target: number,
+  active: boolean,
+  durationMs = 2100,
+): number {
+  const [display, setDisplay] = useState(0);
+
+  useEffect(() => {
+    if (!active) return;
+    let rafId = 0;
+    const start = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      const progress = Math.min(1, elapsed / durationMs);
+      // Cubic ease-out
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(target * eased));
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [target, active, durationMs]);
+
+  return active ? display : target;
+}
+
+function BodyFatGraphic({
+  level,
+  active,
+}: {
+  level: 1 | 2 | 3 | 4;
+  active: boolean;
+}) {
+  // Minimalist geometric body-composition silhouette & muscle-definition bars
+  const waistWidth = level === 1 ? 16 : level === 2 ? 20 : level === 3 ? 25 : 30;
+  const shoulderWidth = level === 1 ? 30 : level === 2 ? 30 : level === 3 ? 31 : 33;
+  const cx = 24;
+  const leftShoulder = cx - shoulderWidth / 2;
+  const rightShoulder = cx + shoulderWidth / 2;
+  const leftWaist = cx - waistWidth / 2;
+  const rightWaist = cx + waistWidth / 2;
+
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      className="w-11 h-11 shrink-0"
+      aria-hidden="true"
+    >
+      <circle
+        cx={cx}
+        cy={9}
+        r={5}
+        className={
+          active
+            ? 'fill-[#0066FF] dark:fill-[#1677FF]'
+            : 'fill-[#8B95A1] dark:fill-[#6B7280]'
+        }
+      />
+      <path
+        d={`M ${leftShoulder} 18 Q ${cx} 15 ${rightShoulder} 18 L ${rightWaist} 39 Q ${cx} 42 ${leftWaist} 39 Z`}
+        className={
+          active
+            ? 'fill-[#0066FF]/20 dark:fill-[#1677FF]/30 stroke-[#0066FF] dark:stroke-[#1677FF]'
+            : 'fill-[#E5E8EB] dark:fill-[#2A2E39] stroke-[#8B95A1] dark:stroke-[#6B7280]'
+        }
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      {/* Definition lines for leaner presets */}
+      {level <= 2 && (
+        <path
+          d={`M ${cx - 4} 24 H ${cx + 4} M ${cx - 3.5} 29 H ${cx + 3.5}${
+            level === 1 ? ` M ${cx - 3} 34 H ${cx + 3}` : ''
+          }`}
+          className={
+            active
+              ? 'stroke-[#0066FF] dark:stroke-[#60A5FA]'
+              : 'stroke-[#6B7684] dark:stroke-[#9CA3AF]'
+          }
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      )}
+    </svg>
+  );
+}
+
+function CoachQuestionHeader({
+  eyebrow,
+  title,
+  subtitle,
+}: {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="space-y-3">
+      {/* 1. AI Coach Avatar pops in first */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.85, y: 4 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{
+          type: 'spring',
+          stiffness: 460,
+          damping: 26,
+          delay: 0,
+        }}
+        className="inline-flex items-center gap-2"
+      >
+        <div className="w-8 h-8 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center shrink-0">
+          <Bot className="w-4 h-4" />
+        </div>
+        <span className="text-xs font-bold text-[#0066FF] dark:text-[#4096FF] tracking-wide">
+          {eyebrow}
+        </span>
+      </motion.div>
+
+      {/* 2. Main title & subtitle glide up with 180ms stagger */}
+      <div className="space-y-1.5">
+        <motion.h1
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            duration: 0.24,
+            delay: 0.08,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          className="text-2xl sm:text-[26px] font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight leading-snug"
+        >
+          {title}
+        </motion.h1>
+        <motion.p
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            duration: 0.22,
+            delay: 0.26, // 180ms after main title
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          className="text-sm text-[#6B7684] dark:text-[#9CA3AF] leading-relaxed"
+        >
+          {subtitle}
+        </motion.p>
+      </div>
+    </div>
+  );
+}
 
 export function OnboardingWizard({
   onComplete,
   onSkip,
 }: OnboardingWizardProps) {
+  const [phase, setPhase] = useState<WizardPhase>('questions');
   const [step, setStep] = useState(1);
   const [direction, setDirection] = useState(1);
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  // Physiological & training answers
+  const [gender, setGender] = useState<Gender | null>(null);
+  const [age, setAge] = useState<string>('');
+  const [heightCm, setHeightCm] = useState<string>('');
+  const [weightKg, setWeightKg] = useState<string>('');
+  const [skeletalMuscleKg, setSkeletalMuscleKg] = useState<string>('');
+  const [bodyFatPresetId, setBodyFatPresetId] = useState<string | null>(null);
+  const [bodyFatPct, setBodyFatPct] = useState<string>('');
   const [goal, setGoal] = useState<TrainingGoal | null>(null);
   const [experienceLevel, setExperienceLevel] =
     useState<ExperienceLevel | null>(null);
@@ -135,75 +391,82 @@ export function OnboardingWizard({
   const [environment, setEnvironment] = useState<TrainingEnvironment | null>(
     null,
   );
-  const [heightCm, setHeightCm] = useState<string>('');
-  const [weightKg, setWeightKg] = useState<string>('');
-  const [skeletalMuscleKg, setSkeletalMuscleKg] = useState<string>('');
-  const [bodyFatPct, setBodyFatPct] = useState<string>('');
 
-  const [isCalculating, setIsCalculating] = useState(false);
+  // Calculation & generated preview state
   const [calcStage, setCalcStage] = useState(0);
-  const submittedProfileRef = useRef<UserProfile | null>(null);
+  const [computedProfile, setComputedProfile] = useState<UserProfile | null>(
+    null,
+  );
+  const [generatedPlan, setGeneratedPlan] = useState<WorkoutPlan | null>(null);
+  const [physiologyTargets, setPhysiologyTargets] =
+    useState<PhysiologyTargets | null>(null);
+  const [isFinalizing, setIsFinalizing] = useState(false);
+
+  const pendingAdvanceRef = useRef<number | null>(null);
+
+  const exerciseMap = useMemo(
+    () => new Map(EXERCISES.map((ex) => [ex.id, ex])),
+    [],
+  );
+
+  const clearPendingAdvance = () => {
+    if (pendingAdvanceRef.current !== null) {
+      window.clearTimeout(pendingAdvanceRef.current);
+      pendingAdvanceRef.current = null;
+    }
+  };
 
   useEffect(() => {
-    if (!isCalculating) return;
-    const t1 = window.setTimeout(() => setCalcStage(1), 600);
-    const t2 = window.setTimeout(() => setCalcStage(2), 1250);
+    return () => clearPendingAdvance();
+  }, []);
+
+  // 2.5-second calculation timer -> unfolds preview
+  useEffect(() => {
+    if (phase !== 'calculating') return;
+    const t1 = window.setTimeout(() => setCalcStage(1), 750);
+    const t2 = window.setTimeout(() => setCalcStage(2), 1550);
     const t3 = window.setTimeout(() => {
-      const profile = submittedProfileRef.current;
-      if (profile) {
-        void Promise.resolve(onComplete(profile));
-      }
-    }, 2000);
+      setPhase('preview');
+    }, CALC_DURATION_MS);
 
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
     };
-  }, [isCalculating, onComplete]);
+  }, [phase]);
 
-  const validateCurrentStep = (): string | null => {
-    switch (step) {
-      case 1:
-        return goal ? null : '請先選擇一項核心訓練目標';
-      case 2:
-        return experienceLevel ? null : '請先選擇你的訓練經驗等級';
-      case 3:
-        return daysPerWeek ? null : '請先選擇每週預計訓練天數';
-      case 4:
-        return environment ? null : '請先選擇你的訓練器材環境';
-      case 5: {
-        const h = Number(heightCm);
-        const w = Number(weightKg);
-        if (!heightCm.trim() || !Number.isFinite(h) || h < 100 || h > 250) {
-          return '請輸入有效的身高（100–250 cm）';
-        }
-        if (!weightKg.trim() || !Number.isFinite(w) || w < 25 || w > 250) {
-          return '請輸入有效的當前體重（25–250 kg）';
-        }
-        return null;
-      }
-      default:
-        return null;
-    }
-  };
+  const rollingProteinMin = useRollingNumber(
+    physiologyTargets?.proteinMinG ?? 0,
+    phase === 'calculating',
+    2100,
+  );
+  const rollingProteinMax = useRollingNumber(
+    physiologyTargets?.proteinMaxG ?? 0,
+    phase === 'calculating',
+    2150,
+  );
+  const rollingKcalMin = useRollingNumber(
+    physiologyTargets?.targetKcalMin ?? 0,
+    phase === 'calculating',
+    2200,
+  );
+  const rollingKcalMax = useRollingNumber(
+    physiologyTargets?.targetKcalMax ?? 0,
+    phase === 'calculating',
+    2250,
+  );
+  const rollingWeeklySets = useRollingNumber(
+    physiologyTargets?.weeklyTotalSets ?? 0,
+    phase === 'calculating',
+    2000,
+  );
 
-  const isCurrentStepValid = validateCurrentStep() === null;
-
-  const goNext = () => {
-    const error = validateCurrentStep();
-    if (error) {
-      setValidationError(error);
-      return;
-    }
-    setValidationError(null);
-
-    if (step < TOTAL_STEPS) {
-      setDirection(1);
-      setStep((s) => s + 1);
-      return;
-    }
-
+  const buildAndLaunchCalculation = (
+    overrideEnv?: TrainingEnvironment,
+  ) => {
+    const finalEnv = overrideEnv ?? environment ?? 'full_gym';
+    const parsedAge = Number(age);
     const parsedHeight = Number(heightCm);
     const parsedWeight = Number(weightKg);
     const parsedMuscle = skeletalMuscleKg.trim()
@@ -212,12 +475,17 @@ export function OnboardingWizard({
     const parsedFat = bodyFatPct.trim() ? Number(bodyFatPct) : undefined;
     const now = Date.now();
 
-    submittedProfileRef.current = {
+    const profile: UserProfile = {
+      gender: gender ?? 'male',
+      age:
+        Number.isFinite(parsedAge) && parsedAge >= 14 && parsedAge <= 90
+          ? Math.round(parsedAge)
+          : 28,
       goal: goal ?? 'hypertrophy',
       experienceLevel: experienceLevel ?? 'intermediate',
       daysPerWeek: daysPerWeek ?? 4,
       sessionDurationMin,
-      environment: environment ?? 'full_gym',
+      environment: finalEnv,
       heightCm: parsedHeight,
       weightKg: parsedWeight,
       skeletalMuscleKg:
@@ -234,11 +502,103 @@ export function OnboardingWizard({
       updatedAt: now,
     };
 
+    const plan = generateWeeklyWorkoutPlan(EXERCISES, {
+      goal: profile.goal,
+      experienceLevel: profile.experienceLevel,
+      daysPerWeek: profile.daysPerWeek,
+      sessionDurationMin: profile.sessionDurationMin,
+      environment: profile.environment,
+      gender: profile.gender,
+      age: profile.age,
+      bodyFatPct: profile.bodyFatPct,
+    });
+
+    const targets = computePhysiologyTargets(profile, plan);
+
+    setComputedProfile(profile);
+    setGeneratedPlan(plan);
+    setPhysiologyTargets(targets);
     setCalcStage(0);
-    setIsCalculating(true);
+    setPhase('calculating');
+  };
+
+  const scheduleAutoAdvance = (nextStepOrFinish: number | 'finish', overrideEnv?: TrainingEnvironment) => {
+    clearPendingAdvance();
+    pendingAdvanceRef.current = window.setTimeout(() => {
+      pendingAdvanceRef.current = null;
+      setValidationError(null);
+      if (nextStepOrFinish === 'finish') {
+        buildAndLaunchCalculation(overrideEnv);
+      } else {
+        setDirection(1);
+        setStep(nextStepOrFinish);
+      }
+    }, AUTO_ADVANCE_DELAY_MS);
+  };
+
+  const validateCurrentStep = (): string | null => {
+    switch (step) {
+      case 1:
+        return gender ? null : '請先選擇生理性別以精準計算代謝參數';
+      case 2: {
+        const a = Number(age);
+        const h = Number(heightCm);
+        const w = Number(weightKg);
+        if (!age.trim() || !Number.isFinite(a) || a < 14 || a > 90) {
+          return '請輸入有效的年齡（14–90 歲）';
+        }
+        if (!heightCm.trim() || !Number.isFinite(h) || h < 100 || h > 250) {
+          return '請輸入有效的身高（100–250 cm）';
+        }
+        if (!weightKg.trim() || !Number.isFinite(w) || w < 25 || w > 250) {
+          return '請輸入有效的當前體重（25–250 kg）';
+        }
+        return null;
+      }
+      case 3: {
+        if (bodyFatPct.trim()) {
+          const bf = Number(bodyFatPct);
+          if (!Number.isFinite(bf) || bf < 4 || bf > 60) {
+            return '體脂率請輸入 4–60 之間的數值，或留空略過';
+          }
+        }
+        return null;
+      }
+      case 4:
+        return goal ? null : '請先選擇一項核心訓練目標';
+      case 5:
+        return experienceLevel ? null : '請先選擇你的訓練經驗等級';
+      case 6:
+        return daysPerWeek ? null : '請先選擇每週預計訓練天數';
+      case 7:
+        return environment ? null : '請先選擇你的訓練器材環境';
+      default:
+        return null;
+    }
+  };
+
+  const isCurrentStepValid = validateCurrentStep() === null;
+
+  const goNext = () => {
+    clearPendingAdvance();
+    const error = validateCurrentStep();
+    if (error) {
+      setValidationError(error);
+      return;
+    }
+    setValidationError(null);
+
+    if (step < TOTAL_STEPS) {
+      setDirection(1);
+      setStep((s) => s + 1);
+      return;
+    }
+
+    buildAndLaunchCalculation();
   };
 
   const goBack = () => {
+    clearPendingAdvance();
     if (step > 1) {
       setValidationError(null);
       setDirection(-1);
@@ -246,28 +606,108 @@ export function OnboardingWizard({
     }
   };
 
-  if (isCalculating) {
-    return (
-      <div className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-6">
-        <div className="w-full max-w-md space-y-8 text-center">
-          <div className="relative w-16 h-16 mx-auto">
-            <div className="absolute inset-0 rounded-full border-4 border-[#E5E8EB]" />
-            <div className="absolute inset-0 rounded-full border-4 border-t-[#0066FF] animate-spin" />
-            <div className="absolute inset-0 flex items-center justify-center text-[#0066FF]">
-              <Sparkles className="w-6 h-6" />
-            </div>
-          </div>
+  const handleConfirmPlan = async () => {
+    if (!computedProfile || !generatedPlan || isFinalizing) return;
+    setIsFinalizing(true);
+    await Promise.resolve(onComplete(computedProfile, generatedPlan));
+  };
 
-          <div className="space-y-1.5">
-            <h2 className="text-xl font-bold text-[#191F28] tracking-tight">
-              正在為你量身打造每週課表
+  // =========================================================================
+  // PHASE 2: 2.5s Dynamic Physiological Calculation Dashboard
+  // =========================================================================
+  if (phase === 'calculating' && physiologyTargets) {
+    return (
+      <div className="fixed inset-0 z-50 bg-white dark:bg-[#0D0E12] flex flex-col items-center justify-center p-5 sm:p-6">
+        <div className="w-full max-w-lg space-y-6">
+          {/* Header */}
+          <div className="text-center space-y-2">
+            <motion.div
+              initial={{ scale: 0.85, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 24 }}
+              className="w-12 h-12 mx-auto rounded-xl bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center"
+            >
+              <Sparkles className="w-6 h-6" />
+            </motion.div>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
+              專屬課表運算中
             </h2>
-            <p className="text-sm text-[#6B7684]">
-              依據你的目標、天數與器材自動配對動作與組數
+            <p className="text-sm text-[#6B7684] dark:text-[#9CA3AF]">
+              依據你的生理參數即時推算營養基準與週訓練容量
             </p>
           </div>
 
-          <div className="space-y-2.5 text-left bg-[#F4F6F8] p-4 rounded-xl">
+          {/* Rolling Telemetry Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-1">
+              <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
+                每日建議蛋白質
+              </span>
+              <div className="text-xl font-bold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF]">
+                {rollingProteinMin}–{rollingProteinMax}
+                <span className="text-xs font-semibold ml-1 text-[#4E5968] dark:text-[#9CA3AF]">
+                  g
+                </span>
+              </div>
+              <span className="text-[11px] text-[#8B95A1] dark:text-[#6B7280] block">
+                保護肌肉合成
+              </span>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-1">
+              <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
+                建議熱量區間 (TDEE)
+              </span>
+              <div className="text-xl font-bold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
+                {rollingKcalMin}–{rollingKcalMax}
+                <span className="text-xs font-semibold ml-1 text-[#4E5968] dark:text-[#9CA3AF]">
+                  kcal
+                </span>
+              </div>
+              <span className="text-[11px] font-mono tabular-nums text-[#8B95A1] dark:text-[#6B7280] block">
+                BMR {physiologyTargets.bmrKcal} kcal
+              </span>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-1">
+              <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
+                每週有效總組數
+              </span>
+              <div className="text-xl font-bold font-mono tabular-nums text-[#00C853]">
+                {rollingWeeklySets}
+                <span className="text-xs font-semibold ml-1 text-[#4E5968] dark:text-[#9CA3AF]">
+                  組 / 週
+                </span>
+              </div>
+              <span className="text-[11px] font-mono tabular-nums text-[#8B95A1] dark:text-[#6B7280] block">
+                {generatedPlan?.days.length ?? 4} 天分化
+              </span>
+            </div>
+          </div>
+
+          {/* Single Electric Blue Shimmering Progress Bar */}
+          <div className="space-y-2">
+            <div className="h-2 rounded-full bg-[#E5E8EB] dark:bg-[#22252E] overflow-hidden">
+              <motion.div
+                initial={{ width: '4%' }}
+                animate={{ width: '100%' }}
+                transition={{
+                  duration: CALC_DURATION_MS / 1000,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="h-full rounded-full animate-shimmer-bar"
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#6B7684] dark:text-[#9CA3AF]">
+              <span>IRONFLOW PHYSIOLOGY ENGINE</span>
+              <span>
+                {calcStage === 0 ? '35%' : calcStage === 1 ? '72%' : '98%'}
+              </span>
+            </div>
+          </div>
+
+          {/* Calculation Steps Checklist */}
+          <div className="space-y-2.5 bg-[#F4F6F8] dark:bg-[#181A20] p-4 rounded-xl">
             {ANALYSIS_STEPS.map((label, idx) => {
               const done = calcStage > idx;
               const active = calcStage === idx;
@@ -279,10 +719,10 @@ export function OnboardingWizard({
                   <div
                     className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                       done
-                        ? 'bg-[#16A34A] text-white'
+                        ? 'bg-[#00C853] text-white'
                         : active
-                          ? 'bg-[#0066FF] text-white'
-                          : 'bg-[#E5E8EB] text-[#8B95A1]'
+                          ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
+                          : 'bg-[#E5E8EB] dark:bg-[#22252E] text-[#8B95A1]'
                     }`}
                   >
                     {done ? (
@@ -296,8 +736,8 @@ export function OnboardingWizard({
                   <span
                     className={
                       done || active
-                        ? 'font-semibold text-[#191F28]'
-                        : 'text-[#8B95A1]'
+                        ? 'font-semibold text-[#191F28] dark:text-[#F3F4F6]'
+                        : 'text-[#8B95A1] dark:text-[#6B7280]'
                     }
                   >
                     {label}
@@ -311,46 +751,230 @@ export function OnboardingWizard({
     );
   }
 
+  // =========================================================================
+  // PHASE 3: Generated Weekly Plan Preview (Unfolds right after 2.5s calc)
+  // =========================================================================
+  if (phase === 'preview' && generatedPlan && physiologyTargets) {
+    return (
+      <div className="fixed inset-0 z-50 bg-white dark:bg-[#0D0E12] flex flex-col">
+        <header className="px-4 sm:px-6 pt-4 pb-3 border-b border-[#E5E8EB] dark:border-white/[0.08] shrink-0">
+          <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setPhase('questions')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 -ml-2 rounded-lg text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-[#F4F6F8] dark:hover:bg-[#181A20] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              微調評估
+            </button>
+            <ThemeToggle compact layoutGroupId="onboarding-preview-theme" />
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="max-w-2xl mx-auto space-y-5"
+          >
+            {/* Title */}
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#00C853]/12 text-[#00A846] dark:text-[#00C853] text-xs font-bold">
+                <Check className="w-3.5 h-3.5" />
+                專屬課表與生理基準已生成
+              </div>
+              <h1 className="text-2xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
+                {generatedPlan.name}
+              </h1>
+              <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF]">
+                已同步準備寫入你的首筆體態紀錄，進入首頁後可隨時編輯任一動作與組數。
+              </p>
+            </div>
+
+            {/* Key Physiology Summary Strip */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="p-3.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
+                <span className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] block">
+                  每日蛋白質
+                </span>
+                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF]">
+                  {physiologyTargets.proteinMinG}–{physiologyTargets.proteinMaxG}g
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
+                <span className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] block">
+                  建議熱量
+                </span>
+                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
+                  {physiologyTargets.targetKcalMin}–{physiologyTargets.targetKcalMax}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
+                <span className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] block">
+                  週總組數
+                </span>
+                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#00C853]">
+                  {physiologyTargets.weeklyTotalSets} 組
+                </span>
+              </div>
+            </div>
+
+            {/* Physiological Tailoring Notes */}
+            {physiologyTargets.tailoringHighlights.length > 0 && (
+              <div className="p-4 rounded-xl bg-[#EFF6FF] dark:bg-[#1677FF]/12 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0066FF] dark:text-[#60A5FA]">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  生理參數連動調整說明
+                </div>
+                <ul className="space-y-1.5">
+                  {physiologyTargets.tailoringHighlights.map((note) => (
+                    <li
+                      key={note}
+                      className="text-xs text-[#333D4B] dark:text-[#D1D5DB] flex items-start gap-2 leading-relaxed"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0066FF] dark:bg-[#4096FF] mt-1.5 shrink-0" />
+                      <span>{note}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Generated Weekly Days Preview */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] flex items-center gap-1.5">
+                  <CalendarDays className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
+                  每週 {generatedPlan.days.length} 天課表預覽
+                </span>
+                <span className="text-[11px] font-mono tabular-nums text-[#6B7684] dark:text-[#9CA3AF]">
+                  單次約 {generatedPlan.sessionDurationMin} 分鐘
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {generatedPlan.days.map((day, idx) => (
+                  <motion.div
+                    key={day.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.22,
+                      delay: 0.05 * idx,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
+                          DAY {day.dayNumber}
+                        </span>
+                        <h3 className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                          {day.title}
+                        </h3>
+                      </div>
+                      <span className="text-[11px] font-mono tabular-nums font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]">
+                        {day.exercises.length} 動作
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1 border-t border-[#E5E8EB] dark:border-white/[0.06]">
+                      {day.exercises.map((entry) => {
+                        const exName =
+                          exerciseMap
+                            .get(entry.exerciseId)
+                            ?.name.split(' (')[0] ?? entry.exerciseId;
+                        return (
+                          <div
+                            key={entry.id}
+                            className="flex items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="text-[#333D4B] dark:text-[#D1D5DB] truncate">
+                              {exName}
+                            </span>
+                            <span className="font-mono tabular-nums text-[11px] text-[#6B7684] dark:text-[#9CA3AF] shrink-0">
+                              {entry.targetSets}×{entry.targetRepsRange} · 休{' '}
+                              {entry.restSeconds}s
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Sticky Confirm CTA */}
+        <footer className="px-4 sm:px-6 py-4 border-t border-[#E5E8EB] dark:border-white/[0.08] bg-white dark:bg-[#0D0E12] shrink-0">
+          <div className="max-w-2xl mx-auto">
+            <button
+              type="button"
+              disabled={isFinalizing}
+              onClick={() => void handleConfirmPlan()}
+              className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-bold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white disabled:opacity-60 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              {isFinalizing ? '正在建立你的專屬訓練空間...' : '開始使用我的專屬課表'}
+            </button>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // PHASE 1: Conversational Multi-Step Onboarding Wizard
+  // =========================================================================
   const progressPct = (step / TOTAL_STEPS) * 100;
+  const isSingleChoiceStep =
+    step === 1 || step === 4 || step === 5 || step === 7;
 
   return (
-    <div className="fixed inset-0 z-50 bg-white flex flex-col">
+    <div className="fixed inset-0 z-50 bg-white dark:bg-[#0D0E12] flex flex-col">
       {/* Top Bar */}
-      <header className="px-4 sm:px-6 pt-4 pb-3 max-w-xl w-full mx-auto space-y-3">
-        <div className="flex items-center justify-between">
+      <header className="px-4 sm:px-6 pt-4 pb-3 max-w-xl w-full mx-auto space-y-3 shrink-0">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {step > 1 ? (
               <button
                 type="button"
                 onClick={goBack}
                 aria-label="上一步"
-                className="p-2 -ml-2 rounded-lg text-[#4E5968] hover:text-[#191F28] hover:bg-[#F4F6F8] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+                className="p-2 -ml-2 rounded-lg text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-[#F4F6F8] dark:hover:bg-[#181A20] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
             ) : (
-              <div className="w-8 h-8 rounded-lg bg-[#0066FF] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-[#0066FF] dark:bg-[#1677FF] flex items-center justify-center">
                 <Dumbbell className="w-4 h-4 text-white" />
               </div>
             )}
-            <span className="text-xs font-mono tabular-nums font-bold text-[#6B7684]">
+            <span className="text-xs font-mono tabular-nums font-bold text-[#6B7684] dark:text-[#9CA3AF]">
               STEP {step} / {TOTAL_STEPS}
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onSkip}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6B7684] hover:text-[#191F28] hover:bg-[#F4F6F8] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
-          >
-            先略過
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle compact layoutGroupId="onboarding-theme-toggle" />
+            <button
+              type="button"
+              onClick={onSkip}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-[#F4F6F8] dark:hover:bg-[#181A20] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+            >
+              先略過
+            </button>
+          </div>
         </div>
 
         {/* Progress Bar */}
-        <div className="h-1.5 rounded-full bg-[#E5E8EB] overflow-hidden">
+        <div className="h-1.5 rounded-full bg-[#E5E8EB] dark:bg-[#22252E] overflow-hidden">
           <motion.div
-            className="h-full bg-[#0066FF] rounded-full"
+            className="h-full bg-[#0066FF] dark:bg-[#1677FF] rounded-full"
             initial={false}
             animate={{ width: `${progressPct}%` }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
@@ -358,197 +982,471 @@ export function OnboardingWizard({
         </div>
       </header>
 
-      {/* Main Step Content */}
+      {/* Main Conversational Step Content */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
-        <div className="max-w-xl mx-auto overflow-hidden">
+        <div className="max-w-xl mx-auto">
           <motion.div
             key={step}
-            initial={{ x: direction >= 0 ? 32 : -32, opacity: 0 }}
+            initial={{ x: direction >= 0 ? 28 : -28, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-6"
           >
+            {/* STEP 1: Gender */}
             {step === 1 && (
               <>
-                <div className="space-y-1.5">
-                  <h1 className="text-2xl font-bold text-[#191F28] tracking-tight">
-                    你的核心訓練目標是什麼？
-                  </h1>
-                  <p className="text-sm text-[#6B7684]">
-                    請選擇一項目標，系統會自動配置最佳組數、次數與休息時間
-                  </p>
+                <CoachQuestionHeader
+                  eyebrow="IronFlow AI 個人評估"
+                  title="嗨！先認識一下你的生理性別"
+                  subtitle="這將幫助我們精準計算你的基礎代謝率 (BMR)、蛋白質建議量與上下肢肌群配比。"
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {GENDER_OPTIONS.map((opt, idx) => {
+                    const active = gender === opt.id;
+                    return (
+                      <TactileRippleOption
+                        key={opt.id}
+                        selected={active}
+                        staggerIndex={idx}
+                        staggerBaseDelay={0.28}
+                        onSelect={() => {
+                          setGender(opt.id);
+                          setValidationError(null);
+                          scheduleAutoAdvance(2);
+                        }}
+                        className="p-5"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div
+                              className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                                active
+                                  ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
+                                  : 'bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]'
+                              }`}
+                            >
+                              <User className="w-5 h-5" />
+                            </div>
+                            {active && (
+                              <span className="w-6 h-6 rounded-full bg-[#0066FF] dark:bg-[#1677FF] text-white flex items-center justify-center">
+                                <Check className="w-3.5 h-3.5" />
+                              </span>
+                            )}
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-lg font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                              {opt.title}
+                            </p>
+                            <p className="text-xs text-[#4E5968] dark:text-[#9CA3AF] leading-relaxed">
+                              {opt.subtitle}
+                            </p>
+                          </div>
+                          <div className="pt-1">
+                            <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-[#22252E] text-[#0066FF] dark:text-[#4096FF]">
+                              {opt.physiologyHint}
+                            </span>
+                          </div>
+                        </div>
+                      </TactileRippleOption>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {/* STEP 2: Age, Height, Weight */}
+            {step === 2 && (
+              <>
+                <CoachQuestionHeader
+                  eyebrow="基礎生理數據"
+                  title="你的年齡、身高與當前體重？"
+                  subtitle="40 歲以上會自動啟動關節保護與恢復組休強化；體重將同步建立你的第一筆體態紀錄。"
+                />
+
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.24,
+                    delay: 0.28,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-4"
+                >
+                  <div className="grid grid-cols-3 gap-3">
+                    <label className="space-y-1.5">
+                      <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] block">
+                        年齡 (歲) *
+                      </span>
+                      <input
+                        type="number"
+                        required
+                        min={14}
+                        max={90}
+                        step={1}
+                        placeholder="28"
+                        value={age}
+                        onChange={(e) => {
+                          setAge(e.target.value);
+                          setValidationError(null);
+                        }}
+                        className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+                      />
+                    </label>
+
+                    <label className="space-y-1.5">
+                      <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] block">
+                        身高 (cm) *
+                      </span>
+                      <input
+                        type="number"
+                        required
+                        min={100}
+                        max={250}
+                        step={0.5}
+                        placeholder="173"
+                        value={heightCm}
+                        onChange={(e) => {
+                          setHeightCm(e.target.value);
+                          setValidationError(null);
+                        }}
+                        className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+                      />
+                    </label>
+
+                    <label className="space-y-1.5">
+                      <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] block">
+                        體重 (kg) *
+                      </span>
+                      <input
+                        type="number"
+                        required
+                        min={25}
+                        max={250}
+                        step={0.1}
+                        placeholder="70"
+                        value={weightKg}
+                        onChange={(e) => {
+                          setWeightKg(e.target.value);
+                          setValidationError(null);
+                        }}
+                        className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#E5E8EB] dark:border-white/[0.08]">
+                    <label className="space-y-1.5 block">
+                      <span className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF] flex items-center gap-1.5">
+                        <Scale className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
+                        骨骼肌量 (kg · 選填，若有 InBody 數據可填寫)
+                      </span>
+                      <input
+                        type="number"
+                        min={10}
+                        max={90}
+                        step={0.1}
+                        placeholder="例如 33.5（可留空）"
+                        value={skeletalMuscleKg}
+                        onChange={(e) => setSkeletalMuscleKg(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-sm font-mono tabular-nums font-semibold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+                      />
+                    </label>
+                  </div>
+                </motion.div>
+              </>
+            )}
+
+            {/* STEP 3: Body Fat % (4 Visual Range Cards + Optional Exact Input) */}
+            {step === 3 && (
+              <>
+                <CoachQuestionHeader
+                  eyebrow="體脂區間估算（選填）"
+                  title="目前體態最接近哪個體脂區間？"
+                  subtitle="點選任一區間卡片即自動進入下一題；也可在下方輸入精確體脂率或直接略過。"
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  {BODY_FAT_PRESETS.map((preset, idx) => {
+                    const active = bodyFatPresetId === preset.id;
+                    const desc =
+                      gender === 'female' ? preset.descFemale : preset.descMale;
+                    return (
+                      <TactileRippleOption
+                        key={preset.id}
+                        selected={active}
+                        staggerIndex={idx}
+                        staggerBaseDelay={0.28}
+                        onSelect={() => {
+                          setBodyFatPresetId(preset.id);
+                          setBodyFatPct(String(preset.value));
+                          setValidationError(null);
+                          scheduleAutoAdvance(4);
+                        }}
+                        className="p-3.5 sm:p-4"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <BodyFatGraphic
+                              level={preset.level}
+                              active={active}
+                            />
+                            <div className="text-right">
+                              <div className="text-lg font-bold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
+                                {preset.label}
+                              </div>
+                              <div className="text-[11px] font-semibold text-[#0066FF] dark:text-[#4096FF]">
+                                {preset.rangeText}
+                              </div>
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-[#4E5968] dark:text-[#9CA3AF] leading-relaxed">
+                            {desc}
+                          </p>
+                        </div>
+                      </TactileRippleOption>
+                    );
+                  })}
                 </div>
 
+                {/* Optional Exact Input */}
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.22, delay: 0.44 }}
+                  className="p-3.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] flex flex-col sm:flex-row sm:items-center gap-3"
+                >
+                  <label className="flex-1 flex items-center justify-between gap-3">
+                    <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] shrink-0">
+                      或輸入精確體脂率 (%)
+                    </span>
+                    <input
+                      type="number"
+                      min={4}
+                      max={60}
+                      step={0.1}
+                      placeholder="例如 19.5"
+                      value={bodyFatPct}
+                      onChange={(e) => {
+                        setBodyFatPct(e.target.value);
+                        setBodyFatPresetId(null);
+                        setValidationError(null);
+                      }}
+                      className="w-28 px-3 py-2 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-sm font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF] text-right"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearPendingAdvance();
+                      setBodyFatPresetId(null);
+                      setBodyFatPct('');
+                      setValidationError(null);
+                      setDirection(1);
+                      setStep(4);
+                    }}
+                    className="px-3 py-2 rounded-lg text-xs font-semibold text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] bg-white dark:bg-[#22252E] transition-transform duration-150 active:scale-[0.97] cursor-pointer shrink-0"
+                  >
+                    暫不填寫，跳過
+                  </button>
+                </motion.div>
+              </>
+            )}
+
+            {/* STEP 4: Core Goal */}
+            {step === 4 && (
+              <>
+                <CoachQuestionHeader
+                  eyebrow="核心訓練目標"
+                  title="接下來 8 週你最想達成什麼？"
+                  subtitle="系統會連動你的目標、性別與體脂參數，配置最佳複合動作比重與代謝密度。"
+                />
+
                 <div className="space-y-3">
-                  {GOAL_OPTIONS.map((opt) => {
+                  {GOAL_OPTIONS.map((opt, idx) => {
                     const Icon = opt.icon;
                     const active = goal === opt.id;
                     return (
-                      <button
+                      <TactileRippleOption
                         key={opt.id}
-                        type="button"
-                        onClick={() => {
+                        selected={active}
+                        staggerIndex={idx}
+                        staggerBaseDelay={0.28}
+                        onSelect={() => {
                           setGoal(opt.id);
                           setValidationError(null);
+                          scheduleAutoAdvance(5);
                         }}
-                        className={`w-full p-4 rounded-xl text-left border-2 transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] cursor-pointer flex items-start gap-3.5 ${
-                          active
-                            ? 'bg-[#EFF6FF] border-[#0066FF]'
-                            : 'bg-[#F4F6F8] border-transparent hover:border-[#D1D6DB]'
-                        }`}
+                        className="p-4"
                       >
-                        <div
-                          className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                            active
-                              ? 'bg-[#0066FF] text-white'
-                              : 'bg-white text-[#4E5968]'
-                          }`}
-                        >
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-base font-bold text-[#191F28]">
-                              {opt.title}
-                            </span>
-                            <span className="text-[11px] font-mono tabular-nums font-semibold px-2 py-0.5 rounded-md bg-white text-[#0066FF]">
-                              {opt.tag}
-                            </span>
+                        <div className="flex items-start gap-3.5">
+                          <div
+                            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                              active
+                                ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
+                                : 'bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]'
+                            }`}
+                          >
+                            <Icon className="w-5 h-5" />
                           </div>
-                          <p className="text-xs text-[#4E5968] leading-relaxed">
-                            {opt.desc}
-                          </p>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                                {opt.title}
+                              </span>
+                              <span className="text-[11px] font-mono tabular-nums font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-[#22252E] text-[#0066FF] dark:text-[#4096FF]">
+                                {opt.tag}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#4E5968] dark:text-[#9CA3AF] leading-relaxed">
+                              {opt.desc}
+                            </p>
+                          </div>
                         </div>
-                      </button>
+                      </TactileRippleOption>
                     );
                   })}
                 </div>
               </>
             )}
 
-            {step === 2 && (
+            {/* STEP 5: Experience Level */}
+            {step === 5 && (
               <>
-                <div className="space-y-1.5">
-                  <h1 className="text-2xl font-bold text-[#191F28] tracking-tight">
-                    你的重訓經驗等級？
-                  </h1>
-                  <p className="text-sm text-[#6B7684]">
-                    這將決定單日動作數量與每週建議訓練總容量
-                  </p>
-                </div>
+                <CoachQuestionHeader
+                  eyebrow="訓練資歷評估"
+                  title="你的重訓經驗等級？"
+                  subtitle="我們會依你的動作熟練度調整單日容量上限與組間恢復秒數。"
+                />
 
                 <div className="space-y-3">
-                  {EXPERIENCE_OPTIONS.map((opt) => {
+                  {EXPERIENCE_OPTIONS.map((opt, idx) => {
                     const Icon = opt.icon;
                     const active = experienceLevel === opt.id;
                     return (
-                      <button
+                      <TactileRippleOption
                         key={opt.id}
-                        type="button"
-                        onClick={() => {
+                        selected={active}
+                        staggerIndex={idx}
+                        staggerBaseDelay={0.28}
+                        onSelect={() => {
                           setExperienceLevel(opt.id);
                           setValidationError(null);
+                          scheduleAutoAdvance(6);
                         }}
-                        className={`w-full p-4 rounded-xl text-left border-2 transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] cursor-pointer flex items-start gap-3.5 ${
-                          active
-                            ? 'bg-[#EFF6FF] border-[#0066FF]'
-                            : 'bg-[#F4F6F8] border-transparent hover:border-[#D1D6DB]'
-                        }`}
+                        className="p-4"
                       >
-                        <div
-                          className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                            active
-                              ? 'bg-[#0066FF] text-white'
-                              : 'bg-white text-[#4E5968]'
-                          }`}
-                        >
-                          <Icon className="w-5 h-5" />
+                        <div className="flex items-start gap-3.5">
+                          <div
+                            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                              active
+                                ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
+                                : 'bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]'
+                            }`}
+                          >
+                            <Icon className="w-5 h-5" />
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                              {opt.title}
+                            </p>
+                            <p className="text-xs text-[#4E5968] dark:text-[#9CA3AF] leading-relaxed">
+                              {opt.desc}
+                            </p>
+                          </div>
                         </div>
-                        <div className="space-y-1">
-                          <p className="text-base font-bold text-[#191F28]">
-                            {opt.title}
-                          </p>
-                          <p className="text-xs text-[#4E5968] leading-relaxed">
-                            {opt.desc}
-                          </p>
-                        </div>
-                      </button>
+                      </TactileRippleOption>
                     );
                   })}
                 </div>
               </>
             )}
 
-            {step === 3 && (
+            {/* STEP 6: Weekly Days + Duration Slider */}
+            {step === 6 && (
               <>
-                <div className="space-y-1.5">
-                  <h1 className="text-2xl font-bold text-[#191F28] tracking-tight">
-                    每週預計訓練幾天與時長？
-                  </h1>
-                  <p className="text-sm text-[#6B7684]">
-                    系統會依天數與訓練時長自動匹配分化模式與單日動作數
-                  </p>
-                </div>
+                <CoachQuestionHeader
+                  eyebrow="每週訓練節奏"
+                  title="每週預計練幾天？每次多長？"
+                  subtitle="拖動拉條可設定 20 分鐘至 2.5 小時，系統會自動計算最適合的分化與動作數。"
+                />
 
                 <div className="space-y-5">
                   <div className="space-y-2.5">
-                    <label className="text-xs font-semibold text-[#4E5968] block">
+                    <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] block">
                       每週訓練天數 *
-                    </label>
+                    </span>
                     <div className="grid grid-cols-5 gap-2">
-                      {DAYS_OPTIONS.map((d) => {
+                      {DAYS_OPTIONS.map((d, idx) => {
                         const active = daysPerWeek === d;
                         return (
-                          <button
+                          <TactileRippleOption
                             key={d}
-                            type="button"
-                            onClick={() => {
+                            selected={active}
+                            staggerIndex={idx}
+                            staggerBaseDelay={0.28}
+                            onSelect={() => {
                               setDaysPerWeek(d);
                               setValidationError(null);
                             }}
-                            className={`py-3.5 rounded-xl border-2 text-center transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] cursor-pointer ${
-                              active
-                                ? 'bg-[#EFF6FF] border-[#0066FF] text-[#0066FF]'
-                                : 'bg-[#F4F6F8] border-transparent text-[#333D4B] hover:border-[#D1D6DB]'
-                            }`}
+                            className="py-3.5 text-center"
                           >
-                            <div className="text-xl font-bold font-mono tabular-nums">
+                            <div
+                              className={`text-xl font-bold font-mono tabular-nums ${
+                                active
+                                  ? 'text-[#0066FF] dark:text-[#4096FF]'
+                                  : 'text-[#191F28] dark:text-[#F3F4F6]'
+                              }`}
+                            >
                               {d}
                             </div>
-                            <div className="text-[11px] font-medium mt-0.5">
+                            <div className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] mt-0.5">
                               天/週
                             </div>
-                          </button>
+                          </TactileRippleOption>
                         );
                       })}
                     </div>
+
                     {daysPerWeek && (
-                      <p className="text-xs text-[#0066FF] font-medium bg-[#EFF6FF] px-3 py-2 rounded-lg">
+                      <motion.p
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="text-xs text-[#0066FF] dark:text-[#60A5FA] font-medium bg-[#EFF6FF] dark:bg-[#1677FF]/15 px-3 py-2 rounded-lg"
+                      >
                         推薦分化：
                         {daysPerWeek === 2
-                          ? '每週 2 天全身綜合訓練'
+                          ? '每週 2 天全身綜合強化'
                           : daysPerWeek === 3
-                            ? '每週 3 天推拉腿 (PPL) 分化'
+                            ? gender === 'female' || goal === 'fat_loss'
+                              ? '每週 3 天臀腿雙循環 + 上肢複合'
+                              : '每週 3 天推拉腿 (PPL) 分化'
                             : daysPerWeek === 4
                               ? '每週 4 天上下肢 (Upper / Lower) 循環'
                               : daysPerWeek === 5
-                                ? '每週 5 天上下肢 + 推拉腿混合強化'
+                                ? '每週 5 天上下肢 + 專項混合強化'
                                 : '每週 6 天雙循環推拉腿 (PPL × 2)'}
-                      </p>
+                      </motion.p>
                     )}
                   </div>
 
                   {/* Duration Slider (20 - 150 min) */}
-                  <div className="p-4 rounded-xl bg-[#F4F6F8] space-y-3">
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, delay: 0.44 }}
+                    className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-3"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="onboarding-duration-slider"
-                        className="text-xs font-semibold text-[#4E5968] flex items-center gap-1.5"
+                        className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] flex items-center gap-1.5"
                       >
-                        <Clock className="w-3.5 h-3.5 text-[#0066FF]" />
+                        <Clock className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
                         單次訓練時長
                       </label>
-                      <span className="text-base font-bold font-mono tabular-nums text-[#0066FF]">
+                      <span className="text-base font-bold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF]">
                         {formatDurationLabel(sessionDurationMin)}
                       </span>
                     </div>
@@ -563,7 +1461,7 @@ export function OnboardingWizard({
                       onChange={(e) =>
                         setSessionDurationMin(Number(e.target.value))
                       }
-                      className="w-full h-2 bg-[#D1D6DB] rounded-lg appearance-none cursor-pointer accent-[#0066FF]"
+                      className="w-full h-2 bg-[#D1D6DB] dark:bg-white/15 rounded-lg appearance-none cursor-pointer accent-[#0066FF] dark:accent-[#1677FF]"
                     />
 
                     <div className="flex items-center justify-between gap-1 pt-0.5">
@@ -576,8 +1474,8 @@ export function OnboardingWizard({
                             onClick={() => setSessionDurationMin(tick)}
                             className={`px-2 py-1 rounded-md text-[11px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
                               active
-                                ? 'bg-[#0066FF] text-white'
-                                : 'bg-white text-[#6B7684] hover:text-[#191F28]'
+                                ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
+                                : 'bg-white dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
                             }`}
                           >
                             {tick === 120 ? '2h' : `${tick}分`}
@@ -585,159 +1483,66 @@ export function OnboardingWizard({
                         );
                       })}
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               </>
             )}
 
-            {step === 4 && (
+            {/* STEP 7: Equipment Environment */}
+            {step === 7 && (
               <>
-                <div className="space-y-1.5">
-                  <h1 className="text-2xl font-bold text-[#191F28] tracking-tight">
-                    你平時在哪裡訓練？
-                  </h1>
-                  <p className="text-sm text-[#6B7684]">
-                    只挑選你手邊現有器材能執行的動作，日後隨時可替換
-                  </p>
-                </div>
+                <CoachQuestionHeader
+                  eyebrow="最後一步 · 器材環境"
+                  title="你平時在哪裡訓練？"
+                  subtitle="點選後將立即啟動 2.5 秒生理演算，為你生成可執行的專屬每週課表。"
+                />
 
                 <div className="space-y-3">
-                  {ENVIRONMENT_OPTIONS.map((opt) => {
+                  {ENVIRONMENT_OPTIONS.map((opt, idx) => {
                     const Icon = opt.icon;
                     const active = environment === opt.id;
                     return (
-                      <button
+                      <TactileRippleOption
                         key={opt.id}
-                        type="button"
-                        onClick={() => {
+                        selected={active}
+                        staggerIndex={idx}
+                        staggerBaseDelay={0.28}
+                        onSelect={() => {
                           setEnvironment(opt.id);
                           setValidationError(null);
+                          scheduleAutoAdvance('finish', opt.id);
                         }}
-                        className={`w-full p-4 rounded-xl text-left border-2 transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] cursor-pointer flex items-start gap-3.5 ${
-                          active
-                            ? 'bg-[#EFF6FF] border-[#0066FF]'
-                            : 'bg-[#F4F6F8] border-transparent hover:border-[#D1D6DB]'
-                        }`}
+                        className="p-4"
                       >
-                        <div
-                          className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                            active
-                              ? 'bg-[#0066FF] text-white'
-                              : 'bg-white text-[#4E5968]'
-                          }`}
-                        >
-                          <Icon className="w-5 h-5" />
+                        <div className="flex items-start gap-3.5">
+                          <div
+                            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                              active
+                                ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
+                                : 'bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]'
+                            }`}
+                          >
+                            <Icon className="w-5 h-5" />
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                              {opt.title}
+                            </p>
+                            <p className="text-xs text-[#4E5968] dark:text-[#9CA3AF] leading-relaxed">
+                              {opt.desc}
+                            </p>
+                          </div>
                         </div>
-                        <div className="space-y-1">
-                          <p className="text-base font-bold text-[#191F28]">
-                            {opt.title}
-                          </p>
-                          <p className="text-xs text-[#4E5968] leading-relaxed">
-                            {opt.desc}
-                          </p>
-                        </div>
-                      </button>
+                      </TactileRippleOption>
                     );
                   })}
                 </div>
               </>
             )}
 
-            {step === 5 && (
-              <>
-                <div className="space-y-1.5">
-                  <h1 className="text-2xl font-bold text-[#191F28] tracking-tight">
-                    記錄你的初始身體數據
-                  </h1>
-                  <p className="text-sm text-[#6B7684]">
-                    請填寫身高與當前體重（必填），將同步寫入第一筆體態紀錄
-                  </p>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="space-y-1.5">
-                      <span className="text-xs font-semibold text-[#4E5968] flex items-center gap-1">
-                        <Scale className="w-3.5 h-3.5 text-[#0066FF]" />
-                        身高 (cm) *
-                      </span>
-                      <input
-                        type="number"
-                        required
-                        min={100}
-                        max={250}
-                        step={0.5}
-                        placeholder="例如 173"
-                        value={heightCm}
-                        onChange={(e) => {
-                          setHeightCm(e.target.value);
-                          setValidationError(null);
-                        }}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D1D6DB] text-base font-mono tabular-nums font-bold text-[#191F28] placeholder-[#B0B8C1] focus:outline-none focus:border-[#0066FF]"
-                      />
-                    </label>
-
-                    <label className="space-y-1.5">
-                      <span className="text-xs font-semibold text-[#4E5968] block">
-                        當前體重 (kg) *
-                      </span>
-                      <input
-                        type="number"
-                        required
-                        min={25}
-                        max={250}
-                        step={0.1}
-                        placeholder="例如 70"
-                        value={weightKg}
-                        onChange={(e) => {
-                          setWeightKg(e.target.value);
-                          setValidationError(null);
-                        }}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D1D6DB] text-base font-mono tabular-nums font-bold text-[#191F28] placeholder-[#B0B8C1] focus:outline-none focus:border-[#0066FF]"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="pt-2 border-t border-[#E5E8EB] grid grid-cols-2 gap-3">
-                    <label className="space-y-1.5">
-                      <span className="text-xs font-medium text-[#6B7684] block">
-                        骨骼肌量 (kg · 選填)
-                      </span>
-                      <input
-                        type="number"
-                        min={10}
-                        max={90}
-                        step={0.1}
-                        placeholder="例如 33.5"
-                        value={skeletalMuscleKg}
-                        onChange={(e) => setSkeletalMuscleKg(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D1D6DB] text-sm font-mono tabular-nums font-semibold text-[#191F28] placeholder-[#B0B8C1] focus:outline-none focus:border-[#0066FF]"
-                      />
-                    </label>
-
-                    <label className="space-y-1.5">
-                      <span className="text-xs font-medium text-[#6B7684] block">
-                        體脂率 (% · 選填)
-                      </span>
-                      <input
-                        type="number"
-                        min={3}
-                        max={60}
-                        step={0.1}
-                        placeholder="例如 18.0"
-                        value={bodyFatPct}
-                        onChange={(e) => setBodyFatPct(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D1D6DB] text-sm font-mono tabular-nums font-semibold text-[#191F28] placeholder-[#B0B8C1] focus:outline-none focus:border-[#0066FF]"
-                      />
-                    </label>
-                  </div>
-                </div>
-              </>
-            )}
-
             {/* Inline Validation Warning */}
             {validationError && (
-              <div className="px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
+              <div className="px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{validationError}</span>
               </div>
@@ -747,7 +1552,7 @@ export function OnboardingWizard({
       </div>
 
       {/* Bottom Sticky CTA */}
-      <footer className="px-4 sm:px-6 py-4 border-t border-[#E5E8EB] bg-white">
+      <footer className="px-4 sm:px-6 py-4 border-t border-[#E5E8EB] dark:border-white/[0.08] bg-white dark:bg-[#0D0E12] shrink-0">
         <div className="max-w-xl mx-auto">
           <button
             type="button"
@@ -755,15 +1560,17 @@ export function OnboardingWizard({
             aria-disabled={!isCurrentStepValid}
             className={`w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-bold transition-[transform,background-color,opacity] duration-150 active:scale-[0.97] cursor-pointer ${
               isCurrentStepValid
-                ? 'bg-[#0066FF] hover:bg-[#0052CC] text-white'
-                : 'bg-[#E5E8EB] text-[#8B95A1]'
+                ? 'bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white'
+                : 'bg-[#E5E8EB] dark:bg-[#22252E] text-[#8B95A1] dark:text-[#6B7280]'
             }`}
           >
             {step === TOTAL_STEPS ? (
               <>
                 <Sparkles className="w-4 h-4" />
-                完成評估，生成我的專屬課表
+                開始演算我的專屬課表
               </>
+            ) : isSingleChoiceStep && !isCurrentStepValid ? (
+              <>點選上方任一選項繼續</>
             ) : (
               <>
                 下一步

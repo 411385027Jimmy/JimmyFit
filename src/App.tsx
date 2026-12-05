@@ -10,7 +10,12 @@ import { PlannerPage } from './features/planner/PlannerPage';
 import { generateWeeklyWorkoutPlan } from './features/planner/planGenerator';
 import { getTodayIsoDate } from './features/planner/workoutGenerator';
 import { ProfileBodyMetricsPage } from './features/profile/ProfileBodyMetricsPage';
-import type { MovementArchetype, UserProfile } from './types/fitness';
+import { useThemeMode } from './lib/theme';
+import type {
+  MovementArchetype,
+  UserProfile,
+  WorkoutPlan,
+} from './types/fitness';
 import { saveBodyweightKg } from './utils/trainingStats';
 import {
   getSavedUserProfile,
@@ -59,6 +64,7 @@ function readInitialNavigation(): {
 }
 
 export function App() {
+  useThemeMode();
   const initialNav = readInitialNavigation();
   const [userProfile, setUserProfile] = useState<UserProfile | null>(() =>
     getSavedUserProfile(),
@@ -69,40 +75,48 @@ export function App() {
     initialNav.target,
   );
 
-  const handleOnboardingComplete = useCallback(async (profile: UserProfile) => {
-    saveUserProfile(profile);
-    saveBodyweightKg(profile.weightKg);
+  const handleOnboardingComplete = useCallback(
+    async (profile: UserProfile, preGeneratedPlan?: WorkoutPlan) => {
+      saveUserProfile(profile);
+      saveBodyweightKg(profile.weightKg);
 
-    const generatedPlan = generateWeeklyWorkoutPlan(EXERCISES, {
-      goal: profile.goal,
-      experienceLevel: profile.experienceLevel,
-      daysPerWeek: profile.daysPerWeek,
-      sessionDurationMin: profile.sessionDurationMin,
-      environment: profile.environment,
-    });
-    saveActivePlanId(generatedPlan.id);
+      const generatedPlan =
+        preGeneratedPlan ??
+        generateWeeklyWorkoutPlan(EXERCISES, {
+          goal: profile.goal,
+          experienceLevel: profile.experienceLevel,
+          daysPerWeek: profile.daysPerWeek,
+          sessionDurationMin: profile.sessionDurationMin,
+          environment: profile.environment,
+          gender: profile.gender,
+          age: profile.age,
+          bodyFatPct: profile.bodyFatPct,
+        });
+      saveActivePlanId(generatedPlan.id);
 
-    const persistWithTimeout = Promise.allSettled([
-      saveBodyMetric({
-        date: getTodayIsoDate(),
-        weightKg: profile.weightKg,
-        skeletalMuscleKg: profile.skeletalMuscleKg,
-        bodyFatPct: profile.bodyFatPct,
-        updatedAt: Date.now(),
-      }),
-      saveWorkoutPlan(generatedPlan),
-    ]);
+      const persistWithTimeout = Promise.allSettled([
+        saveBodyMetric({
+          date: getTodayIsoDate(),
+          weightKg: profile.weightKg,
+          skeletalMuscleKg: profile.skeletalMuscleKg,
+          bodyFatPct: profile.bodyFatPct,
+          updatedAt: Date.now(),
+        }),
+        saveWorkoutPlan(generatedPlan),
+      ]);
 
-    const timeout = new Promise<void>((resolve) => {
-      window.setTimeout(resolve, 1500);
-    });
+      const timeout = new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 1500);
+      });
 
-    await Promise.race([persistWithTimeout, timeout]);
+      await Promise.race([persistWithTimeout, timeout]);
 
-    setUserProfile(profile);
-    setPlanRefreshKey((k) => k + 1);
-    setActiveTab('planner');
-  }, []);
+      setUserProfile(profile);
+      setPlanRefreshKey((k) => k + 1);
+      setActiveTab('planner');
+    },
+    [],
+  );
 
   const handleOnboardingSkip = useCallback(() => {
     const now = Date.now();

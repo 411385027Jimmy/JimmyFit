@@ -212,16 +212,18 @@ export function WorkoutSummaryModal({
       maxWidthClass="sm:max-w-lg"
     >
       {/* Top Bar */}
-      <div className="px-5 py-4 border-b border-[#E5E8EB] flex items-center justify-between">
+      <div className="px-5 py-4 border-b border-[#E5E8EB] dark:border-white/[0.08] flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Trophy className="w-4 h-4 text-[#0066FF]" />
-          <h3 className="text-base font-bold text-[#191F28]">完訓結算報告</h3>
+          <Trophy className="w-4 h-4 text-[#0066FF] dark:text-[#4096FF]" />
+          <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
+            完訓結算報告
+          </h3>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="關閉結算視窗"
-          className="p-1.5 rounded-lg text-[#6B7684] hover:text-[#191F28] hover:bg-[#F4F6F8] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+          className="p-1.5 rounded-lg text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-[#F4F6F8] dark:hover:bg-white/[0.06] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -230,35 +232,41 @@ export function WorkoutSummaryModal({
       {/* Visual Summary Dashboard Card */}
       <div className="p-5 space-y-5 overflow-y-auto">
         <div>
-          <p className="text-xs font-mono tabular-nums font-semibold text-[#0066FF]">
+          <p className="text-xs font-mono tabular-nums font-semibold text-[#0066FF] dark:text-[#4096FF]">
             {summary.date}
           </p>
-          <h4 className="text-xl font-bold text-[#191F28] mt-0.5">
+          <h4 className="text-xl font-bold text-[#191F28] dark:text-[#F3F4F6] mt-0.5">
             {summary.title}
           </h4>
         </div>
 
         {/* Asymmetric Telemetry Summary */}
-        <div className="p-4 rounded-xl bg-[#F4F6F8] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#22252E] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-[#6B7684]">本次總訓練容量</p>
-            <p className="text-2xl font-bold font-mono tabular-nums text-[#0066FF] mt-0.5">
+            <p className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF]">
+              本次總訓練容量
+            </p>
+            <p className="text-2xl font-bold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF] mt-0.5">
               {summary.totalVolumeKg.toLocaleString()}
-              <span className="text-sm font-normal text-[#6B7684] ml-1">
+              <span className="text-sm font-normal text-[#6B7684] dark:text-[#9CA3AF] ml-1">
                 kg
               </span>
             </p>
           </div>
-          <div className="flex items-center divide-x divide-[#D1D6DB]">
+          <div className="flex items-center divide-x divide-[#D1D6DB] dark:divide-white/10">
             <div className="pr-4">
-              <p className="text-[11px] text-[#6B7684]">完成正式組</p>
-              <p className="text-base font-bold font-mono tabular-nums text-[#191F28]">
+              <p className="text-[11px] text-[#6B7684] dark:text-[#9CA3AF]">
+                完成正式組
+              </p>
+              <p className="text-base font-bold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
                 {summary.completedSets} 組
               </p>
             </div>
             <div className="pl-4">
-              <p className="text-[11px] text-[#6B7684]">打破 PR</p>
-              <p className="text-base font-bold font-mono tabular-nums text-amber-600">
+              <p className="text-[11px] text-[#6B7684] dark:text-[#9CA3AF]">
+                打破 PR
+              </p>
+              <p className="text-base font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
                 {summary.brokenPRs.length} 項
               </p>
             </div>
@@ -266,7 +274,7 @@ export function WorkoutSummaryModal({
         </div>
 
         {/* Strength Rank Section */}
-        <div className="p-4 rounded-xl bg-[#F4F6F8] space-y-3">
+        <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#22252E] space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Award
@@ -274,34 +282,36 @@ export function WorkoutSummaryModal({
                 style={{ color: summary.strengthRank.accentHex }}
               />
               <div>
-                <p className="text-[11px] text-[#6B7684]">最新力量牌位</p>
+                <p className="text-[11px] text-[#6B7684] dark:text-[#9CA3AF]">
+                  最新力量牌位
+                </p>
                 <p
                   className="text-base font-bold"
                   style={{ color: summary.strengthRank.accentHex }}
                 >
                   {summary.strengthRank.tierLabel}級
-                  <span className="text-xs font-mono tabular-nums text-[#4E5968] ml-2">
+                  <span className="text-xs font-mono tabular-nums text-[#4E5968] dark:text-[#9CA3AF] ml-2">
                     ({summary.strengthRank.relativeScore.toFixed(2)}× 體重)
                   </span>
                 </p>
               </div>
             </div>
             {summary.strengthRank.nextTierLabel && (
-              <span className="text-xs font-mono tabular-nums text-[#4E5968]">
+              <span className="text-xs font-mono tabular-nums text-[#4E5968] dark:text-[#9CA3AF]">
                 距離{summary.strengthRank.nextTierLabel}{' '}
                 {summary.strengthRank.progressPercent}%
               </span>
             )}
           </div>
 
-          <div className="h-2 rounded-full bg-[#E5E8EB] overflow-hidden">
+          <div className="h-2 rounded-full bg-[#E5E8EB] dark:bg-white/10 overflow-hidden">
             <div
-              className="h-full bg-[#0066FF] rounded-full transition-all"
+              className="h-full bg-[#0066FF] dark:bg-[#1677FF] rounded-full transition-all"
               style={{ width: `${summary.strengthRank.progressPercent}%` }}
             />
           </div>
 
-          <div className="flex items-center justify-between pt-1 text-xs font-mono tabular-nums font-semibold text-[#333D4B]">
+          <div className="flex items-center justify-between pt-1 text-xs font-mono tabular-nums font-semibold text-[#333D4B] dark:text-[#D1D5DB]">
             <span>推 {summary.strengthRank.bestPush1RM}kg</span>
             <span>拉 {summary.strengthRank.bestPull1RM}kg</span>
             <span>蹲 {summary.strengthRank.bestSquat1RM}kg</span>
@@ -311,19 +321,19 @@ export function WorkoutSummaryModal({
         {/* Broken PRs List */}
         {summary.brokenPRs.length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-amber-700">
+            <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
               本次新個人紀錄 (PR)
             </p>
             <div className="space-y-1.5 max-h-28 overflow-y-auto">
               {summary.brokenPRs.map((pr) => (
                 <div
                   key={pr.exerciseId}
-                  className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between text-xs"
+                  className="px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 flex items-center justify-between text-xs"
                 >
-                  <span className="text-[#191F28] font-medium truncate pr-2">
+                  <span className="text-[#191F28] dark:text-[#F3F4F6] font-medium truncate pr-2">
                     {pr.exerciseName.split(' (')[0]}
                   </span>
-                  <span className="font-mono tabular-nums font-bold text-amber-700 shrink-0">
+                  <span className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-300 shrink-0">
                     1RM {pr.new1RM}kg
                   </span>
                 </div>
@@ -337,7 +347,7 @@ export function WorkoutSummaryModal({
           <button
             type="button"
             onClick={() => void handleCopyImage()}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             {copyStatus === 'copied' ? (
               <>
@@ -354,7 +364,7 @@ export function WorkoutSummaryModal({
           <button
             type="button"
             onClick={handleDownloadPng}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#333D4B] hover:bg-[#191F28] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#333D4B] dark:bg-[#22252E] hover:bg-[#191F28] dark:hover:bg-[#2A2E39] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             <Download className="w-4 h-4" />
             {copyStatus === 'saved' ? '已下載 PNG' : '匯出 PNG 圖片'}

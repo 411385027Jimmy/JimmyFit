@@ -359,9 +359,9 @@ export function VideoWorkbench({
     totalFrames > 1 ? (currentFrame / (totalFrames - 1)) * 100 : 0;
 
   return (
-    <div className="rounded-xl bg-white border border-[#E5E8EB] overflow-hidden flex flex-col">
+    <div className="rounded-xl bg-white dark:bg-[#181A20] border border-[#E5E8EB] dark:border-white/[0.08] overflow-hidden flex flex-col">
       {/* Top Toolbar */}
-      <div className="px-4 py-3 border-b border-[#E5E8EB] flex flex-wrap items-center justify-between gap-2 bg-white">
+      <div className="px-4 py-3 border-b border-[#E5E8EB] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#181A20]">
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileInputRef}
@@ -374,7 +374,7 @@ export function VideoWorkbench({
             type="button"
             disabled={isRecording || isAnalyzing}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] text-[#191F28] hover:bg-[#EDF1F7] disabled:opacity-50 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] dark:bg-[#22252E] text-[#191F28] dark:text-[#F3F4F6] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] disabled:opacity-50 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             上傳影片
@@ -385,7 +385,7 @@ export function VideoWorkbench({
               type="button"
               disabled={isAnalyzing}
               onClick={handleStartCamera}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#4E5968] border border-[#E5E8EB] hover:bg-[#F4F6F8] hover:text-[#191F28] disabled:opacity-50 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#D1D5DB] border border-[#E5E8EB] dark:border-white/10 hover:bg-[#F4F6F8] dark:hover:bg-[#2A2E39] hover:text-[#191F28] dark:hover:text-[#F3F4F6] disabled:opacity-50 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               <Camera className="w-3.5 h-3.5" />
               相機錄影
@@ -394,7 +394,7 @@ export function VideoWorkbench({
             <button
               type="button"
               onClick={handleStopCamera}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer font-mono tabular-nums"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-500/30 hover:bg-red-100 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer font-mono tabular-nums"
             >
               <Square className="w-3.5 h-3.5 fill-current" />
               停止錄影 ({recordSeconds}s)
@@ -402,7 +402,7 @@ export function VideoWorkbench({
           )}
 
           {videoFileName && !isRecording && (
-            <span className="hidden sm:inline-block text-xs text-[#6B7684] truncate max-w-[180px]">
+            <span className="hidden sm:inline-block text-xs text-[#6B7684] dark:text-[#9CA3AF] truncate max-w-[180px]">
               {videoFileName}
             </span>
           )}
@@ -415,8 +415,8 @@ export function VideoWorkbench({
             onClick={onToggleSkeleton}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer ${
               showSkeleton
-                ? 'bg-[#EFF6FF] text-[#0066FF] border-[#BFDBFE]'
-                : 'bg-[#F4F6F8] text-[#6B7684] border-transparent hover:text-[#191F28]'
+                ? 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 text-[#0066FF] dark:text-[#4096FF] border-[#BFDBFE] dark:border-[#1677FF]/40'
+                : 'bg-[#F4F6F8] dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF] border-transparent hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
             }`}
           >
             {showSkeleton ? (
@@ -432,8 +432,8 @@ export function VideoWorkbench({
             onClick={onToggleDrawingMode}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer ${
               isDrawingMode
-                ? 'bg-amber-50 text-amber-700 border-amber-200'
-                : 'bg-[#F4F6F8] text-[#6B7684] border-transparent hover:text-[#191F28]'
+                ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+                : 'bg-[#F4F6F8] dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF] border-transparent hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
             }`}
           >
             <PenTool className="w-3.5 h-3.5" />
@@ -488,7 +488,9 @@ export function VideoWorkbench({
       {/* Video + Canvas Stage */}
       <div
         className={`relative min-h-[320px] sm:min-h-[420px] flex items-center justify-center overflow-hidden select-none ${
-          isRecording || videoUrl ? 'bg-[#111827]' : 'bg-[#F8FAFC]'
+          isRecording || videoUrl
+            ? 'bg-[#0D0E12]'
+            : 'bg-[#F4F6F8] dark:bg-[#13151B]'
         }`}
       >
         {isRecording ? (
@@ -560,14 +562,14 @@ export function VideoWorkbench({
           </div>
         ) : (
           <div className="p-8 text-center space-y-4 max-w-md">
-            <div className="w-12 h-12 mx-auto rounded-xl bg-white border border-[#E5E8EB] flex items-center justify-center text-[#0066FF]">
+            <div className="w-12 h-12 mx-auto rounded-xl bg-white dark:bg-[#22252E] border border-[#E5E8EB] dark:border-white/10 flex items-center justify-center text-[#0066FF] dark:text-[#4096FF]">
               <Video className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h3 className="text-base font-bold text-[#191F28]">
+              <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
                 上傳訓練影片或現場錄製
               </h3>
-              <p className="text-xs text-[#6B7684] leading-relaxed">
+              <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] leading-relaxed">
                 支援 MP4、MOV、WebM 格式，系統將自動檢查動作軌跡並提供教練調整建議。
               </p>
             </div>
@@ -575,7 +577,7 @@ export function VideoWorkbench({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 選擇影片
@@ -583,7 +585,7 @@ export function VideoWorkbench({
               <button
                 type="button"
                 onClick={handleStartCamera}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-[#333D4B] hover:bg-[#191F28] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-[#333D4B] dark:bg-[#22252E] hover:bg-[#191F28] dark:hover:bg-[#2A2E39] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
                 即時錄影
@@ -594,30 +596,32 @@ export function VideoWorkbench({
       </div>
 
       {/* Timeline Status Bar & Frame-by-Frame Controls */}
-      <div className="p-4 border-t border-[#E5E8EB] bg-white space-y-3">
+      <div className="p-4 border-t border-[#E5E8EB] dark:border-white/[0.08] bg-white dark:bg-[#181A20] space-y-3">
         {/* Colored Timeline Segments Bar */}
         <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7684]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7684] dark:text-[#9CA3AF]">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="font-semibold text-[#333D4B]">動作時間軸</span>
-              <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="font-semibold text-[#333D4B] dark:text-[#E5E7EB]">
+                動作時間軸
+              </span>
+              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-[#00C853] font-medium">
+                <span className="w-2 h-2 rounded-full bg-[#00C853]" />
                 標準
               </span>
-              <span className="inline-flex items-center gap-1 text-amber-700 font-medium">
+              <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-medium">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
                 可微調
               </span>
-              <span className="inline-flex items-center gap-1 text-red-700 font-medium">
+              <span className="inline-flex items-center gap-1 text-red-700 dark:text-red-300 font-medium">
                 <span className="w-2 h-2 rounded-full bg-red-500" />
                 需注意
               </span>
-              <span className="inline-flex items-center gap-1 text-[#6B7684]">
+              <span className="inline-flex items-center gap-1 text-[#6B7684] dark:text-[#9CA3AF]">
                 <span className="w-2 h-2 rounded-full bg-[#9CA3AF]" />
                 準備/放槓
               </span>
             </div>
-            <span className="font-mono tabular-nums text-[#4E5968] font-medium">
+            <span className="font-mono tabular-nums text-[#4E5968] dark:text-[#D1D5DB] font-medium">
               {formatTime(currentFrame / fps)} / {formatTime(duration)}
             </span>
           </div>
@@ -634,7 +638,7 @@ export function VideoWorkbench({
             onPointerMove={handleTimelinePointerMove}
             onPointerUp={handleTimelinePointerUp}
             onPointerCancel={handleTimelinePointerUp}
-            className="relative h-4 rounded-lg bg-[#E5E8EB] border border-[#D1D6DB] overflow-hidden cursor-pointer touch-none"
+            className="relative h-4 rounded-lg bg-[#E5E8EB] dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/10 overflow-hidden cursor-pointer touch-none"
           >
             {/* Status Segments */}
             {timelineSegments.length > 0 && totalFrames > 1 ? (
@@ -698,7 +702,7 @@ export function VideoWorkbench({
               type="button"
               disabled={!videoUrl || isAnalyzing}
               onClick={() => onStepFrame(-1)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] text-[#333D4B] hover:bg-[#EDF1F7] disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] dark:bg-[#22252E] text-[#333D4B] dark:text-[#E5E7EB] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               <SkipBack className="w-3.5 h-3.5" />
               上一格
@@ -708,7 +712,7 @@ export function VideoWorkbench({
               type="button"
               disabled={!videoUrl || isAnalyzing}
               onClick={onTogglePlay}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#0066FF] text-white hover:bg-[#0052CC] disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#0066FF] dark:bg-[#1677FF] text-white hover:bg-[#0052CC] disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               {isPlaying ? (
                 <>
@@ -727,7 +731,7 @@ export function VideoWorkbench({
               type="button"
               disabled={!videoUrl || isAnalyzing}
               onClick={() => onStepFrame(1)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] text-[#333D4B] hover:bg-[#EDF1F7] disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] dark:bg-[#22252E] text-[#333D4B] dark:text-[#E5E7EB] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               下一格
               <SkipForward className="w-3.5 h-3.5" />
@@ -735,7 +739,7 @@ export function VideoWorkbench({
           </div>
 
           {/* Playback Speed Selector */}
-          <div className="flex items-center gap-1 bg-[#F4F6F8] p-1 rounded-lg">
+          <div className="flex items-center gap-1 bg-[#F4F6F8] dark:bg-[#22252E] p-1 rounded-lg">
             {PLAYBACK_RATES.map((rate) => (
               <button
                 key={rate}
@@ -744,8 +748,8 @@ export function VideoWorkbench({
                 onClick={() => onPlaybackRateChange(rate)}
                 className={`px-2 py-1 rounded-md text-xs font-mono tabular-nums font-semibold transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer ${
                   playbackRate === rate
-                    ? 'bg-white text-[#0066FF] shadow-xs'
-                    : 'text-[#6B7684] hover:text-[#191F28]'
+                    ? 'bg-white dark:bg-[#2A2E39] text-[#0066FF] dark:text-[#4096FF] shadow-xs'
+                    : 'text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
                 }`}
               >
                 {rate}x

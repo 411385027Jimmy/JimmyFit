@@ -78,11 +78,11 @@ export function WorkoutExerciseCard({
 
   return (
     <article
-      className={`rounded-xl bg-[#F4F6F8] border transition-colors overflow-hidden ${
+      className={`rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] border transition-colors overflow-hidden ${
         allDone
-          ? 'border-emerald-300'
+          ? 'border-[#00C853]/50'
           : isExpanded
-            ? 'border-[#D1D6DB]'
+            ? 'border-[#D1D6DB] dark:border-white/15'
             : 'border-transparent'
       }`}
     >
@@ -96,30 +96,30 @@ export function WorkoutExerciseCard({
           <div
             className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-mono tabular-nums font-bold shrink-0 ${
               allDone
-                ? 'bg-emerald-100 text-emerald-700'
-                : 'bg-white text-[#333D4B]'
+                ? 'bg-emerald-100 dark:bg-[#00C853]/20 text-emerald-700 dark:text-[#00C853]'
+                : 'bg-white dark:bg-[#22252E] text-[#333D4B] dark:text-[#E5E7EB]'
             }`}
           >
             {allDone ? <Check className="w-4 h-4" /> : index + 1}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h4 className="text-sm sm:text-base font-bold text-[#191F28] truncate">
+              <h4 className="text-sm sm:text-base font-bold text-[#191F28] dark:text-[#F3F4F6] truncate">
                 {exercise.name}
               </h4>
               {shouldSuggestWeightIncrease && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 font-mono tabular-nums">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-[#00C853]/15 text-emerald-700 dark:text-[#00C853] border border-emerald-200 dark:border-[#00C853]/30 shrink-0 font-mono tabular-nums">
                   <TrendingUp className="w-3 h-3" />
                   建議加重 +2.5kg（挑戰 {repBounds.min} 下）
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B7684] mt-0.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B7684] dark:text-[#9CA3AF] mt-0.5">
               <span>{exercise.muscleGroup}</span>
-              <span className="font-mono tabular-nums font-semibold text-[#0066FF]">
+              <span className="font-mono tabular-nums font-semibold text-[#0066FF] dark:text-[#4096FF]">
                 {completedCount}/{workingSets.length} 組 · {targetRepsRange} 下
               </span>
-              <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[#4E5968]">
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[#4E5968] dark:text-[#9CA3AF]">
                 <Timer className="w-3 h-3" />
                 休 {restSeconds}s
               </span>
@@ -132,7 +132,7 @@ export function WorkoutExerciseCard({
           <button
             type="button"
             onClick={() => onAnalyzePose(exercise.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#EFF6FF] hover:bg-blue-100 text-[#0066FF] border border-[#BFDBFE] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#EFF6FF] dark:bg-[#1677FF]/20 hover:bg-blue-100 dark:hover:bg-[#1677FF]/30 text-[#0066FF] dark:text-[#4096FF] border border-[#BFDBFE] dark:border-[#1677FF]/40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             <Activity className="w-3.5 h-3.5" />
             動作分析
@@ -143,7 +143,7 @@ export function WorkoutExerciseCard({
             onClick={onReplaceExercise}
             title="同肌群智慧替換"
             aria-label={`替換 ${exercise.name}`}
-            className="p-2 rounded-lg bg-white hover:bg-[#EDF1F7] text-[#4E5968] hover:text-[#191F28] transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="p-2 rounded-lg bg-white dark:bg-[#22252E] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
@@ -153,7 +153,7 @@ export function WorkoutExerciseCard({
             onClick={onRemoveExercise}
             title="刪除動作"
             aria-label={`刪除 ${exercise.name}`}
-            className="p-2 rounded-lg bg-white hover:bg-red-50 text-[#6B7684] hover:text-red-600 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="p-2 rounded-lg bg-white dark:bg-[#22252E] hover:bg-red-50 dark:hover:bg-red-500/15 text-[#6B7684] dark:text-[#9CA3AF] hover:text-red-600 dark:hover:text-red-400 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -162,7 +162,7 @@ export function WorkoutExerciseCard({
             type="button"
             onClick={onToggleExpand}
             aria-label={isExpanded ? '收合動作卡片' : '展開動作卡片'}
-            className="p-2 rounded-lg bg-white hover:bg-[#EDF1F7] text-[#4E5968] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="p-2 rounded-lg bg-white dark:bg-[#22252E] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] text-[#4E5968] dark:text-[#9CA3AF] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             {isExpanded ? (
               <ChevronUp className="w-4 h-4" />
@@ -182,26 +182,26 @@ export function WorkoutExerciseCard({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={EXPAND_TRANSITION}
-            className="overflow-hidden border-t border-[#E5E8EB]"
+            className="overflow-hidden border-t border-[#E5E8EB] dark:border-white/[0.08]"
           >
-            <div className="p-4 space-y-5 bg-white">
+            <div className="p-4 space-y-5 bg-white dark:bg-[#13151B]">
               {/* Top: Demo & Instructions */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <ExerciseDemoPlayer exercise={exercise} />
 
-                <div className="p-4 rounded-xl bg-[#F4F6F8] space-y-2.5">
+                <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0066FF]">
+                    <span className="text-xs font-bold text-[#0066FF] dark:text-[#4096FF]">
                       動作要領提示
                     </span>
-                    <span className="text-xs text-[#6B7684]">
+                    <span className="text-xs text-[#6B7684] dark:text-[#9CA3AF]">
                       器材：{exercise.equipment}
                     </span>
                   </div>
-                  <ol className="space-y-2 text-xs sm:text-sm text-[#333D4B]">
+                  <ol className="space-y-2 text-xs sm:text-sm text-[#333D4B] dark:text-[#D1D5DB]">
                     {exercise.instructions.map((step, idx) => (
                       <li key={idx} className="flex items-start gap-2.5">
-                        <span className="w-5 h-5 rounded-md bg-white text-[#0066FF] font-mono tabular-nums text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="w-5 h-5 rounded-md bg-white dark:bg-[#22252E] text-[#0066FF] dark:text-[#4096FF] font-mono tabular-nums text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}
                         </span>
                         <span className="leading-relaxed">{step}</span>
@@ -214,13 +214,13 @@ export function WorkoutExerciseCard({
               {/* Bottom: Interactive Set Log Table */}
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-[#4E5968]">
+                  <span className="text-xs font-medium text-[#4E5968] dark:text-[#9CA3AF]">
                     組數紀錄表（目標{' '}
-                    <span className="font-mono tabular-nums font-semibold text-[#191F28]">
+                    <span className="font-mono tabular-nums font-semibold text-[#191F28] dark:text-[#F3F4F6]">
                       {targetRepsRange}
                     </span>{' '}
                     下 · 組間休{' '}
-                    <span className="font-mono tabular-nums font-semibold text-[#191F28]">
+                    <span className="font-mono tabular-nums font-semibold text-[#191F28] dark:text-[#F3F4F6]">
                       {restSeconds}s
                     </span>
                     ）
@@ -230,9 +230,9 @@ export function WorkoutExerciseCard({
                       <button
                         type="button"
                         onClick={onOpenPlateCalculator}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] hover:bg-[#EDF1F7] text-[#333D4B] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] dark:bg-[#22252E] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] text-[#333D4B] dark:text-[#E5E7EB] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
                       >
-                        <Calculator className="w-3.5 h-3.5 text-[#0066FF]" />
+                        <Calculator className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
                         槓片計算
                       </button>
                     )}
@@ -240,16 +240,16 @@ export function WorkoutExerciseCard({
                       <button
                         type="button"
                         onClick={onGenerateWarmupSets}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] hover:bg-amber-50 text-amber-700 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] dark:bg-[#22252E] hover:bg-amber-50 dark:hover:bg-amber-500/15 text-amber-700 dark:text-amber-300 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
                       >
-                        <Flame className="w-3.5 h-3.5 text-amber-600" />
+                        <Flame className="w-3.5 h-3.5 text-amber-500" />
                         生成熱身組
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={onAddSet}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EFF6FF] hover:bg-blue-100 text-[#0066FF] border border-[#BFDBFE] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EFF6FF] dark:bg-[#1677FF]/20 hover:bg-blue-100 dark:hover:bg-[#1677FF]/30 text-[#0066FF] dark:text-[#4096FF] border border-[#BFDBFE] dark:border-[#1677FF]/40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       新增一組
@@ -257,10 +257,10 @@ export function WorkoutExerciseCard({
                   </div>
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border border-[#E5E8EB] bg-white">
+                <div className="overflow-x-auto rounded-xl border border-[#E5E8EB] dark:border-white/[0.08] bg-white dark:bg-[#181A20]">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#E5E8EB] bg-[#F4F6F8] text-[11px] font-semibold text-[#6B7684]">
+                      <tr className="border-b border-[#E5E8EB] dark:border-white/[0.08] bg-[#F4F6F8] dark:bg-[#22252E] text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
                         <th className="py-2.5 px-3">組別</th>
                         <th className="py-2.5 px-3">上次紀錄</th>
                         <th className="py-2.5 px-3">重量 (kg)</th>
@@ -269,7 +269,7 @@ export function WorkoutExerciseCard({
                         <th className="py-2.5 px-2 text-right">移除</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EEF0F3]">
+                    <tbody className="divide-y divide-[#EEF0F3] dark:divide-white/[0.06]">
                       {(() => {
                         let workingIdx = 0;
                         return sets.map((set) => {
@@ -285,15 +285,15 @@ export function WorkoutExerciseCard({
                               key={set.id}
                               className={`transition-colors ${
                                 set.completed
-                                  ? 'bg-emerald-50/70'
+                                  ? 'bg-emerald-50/70 dark:bg-[#00C853]/10'
                                   : isWarmup
-                                    ? 'bg-amber-50/50'
-                                    : 'hover:bg-[#F8FAFC]'
+                                    ? 'bg-amber-50/50 dark:bg-amber-500/[0.06]'
+                                    : 'hover:bg-[#F8FAFC] dark:hover:bg-white/[0.02]'
                               }`}
                             >
-                              <td className="py-2.5 px-3 font-mono tabular-nums text-xs font-semibold text-[#333D4B]">
+                              <td className="py-2.5 px-3 font-mono tabular-nums text-xs font-semibold text-[#333D4B] dark:text-[#D1D5DB]">
                                 {isWarmup ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
                                     WARMUP
                                   </span>
                                 ) : (
@@ -315,12 +315,12 @@ export function WorkoutExerciseCard({
                                         reps: prevSet.reps,
                                       })
                                     }
-                                    className="inline-flex items-center px-2 py-1 rounded-md text-xs font-mono tabular-nums text-[#4E5968] hover:text-[#0066FF] bg-[#F4F6F8] hover:bg-[#EFF6FF] transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer whitespace-nowrap"
+                                    className="inline-flex items-center px-2 py-1 rounded-md text-xs font-mono tabular-nums text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#0066FF] dark:hover:text-[#4096FF] bg-[#F4F6F8] dark:bg-[#22252E] hover:bg-[#EFF6FF] dark:hover:bg-[#1677FF]/20 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer whitespace-nowrap"
                                   >
                                     上次: {prevSet.weightKg}kg × {prevSet.reps}
                                   </button>
                                 ) : (
-                                  <span className="text-xs font-mono tabular-nums text-[#B0B8C1]">
+                                  <span className="text-xs font-mono tabular-nums text-[#B0B8C1] dark:text-[#6B7280]">
                                     —
                                   </span>
                                 )}
@@ -344,7 +344,7 @@ export function WorkoutExerciseCard({
                                       ),
                                     })
                                   }
-                                  className="w-20 sm:w-24 px-2.5 py-1.5 rounded-lg bg-white border border-[#D1D6DB] text-sm font-mono tabular-nums font-semibold text-[#191F28] focus:outline-none focus:border-[#0066FF]"
+                                  className="w-20 sm:w-24 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/10 text-sm font-mono tabular-nums font-semibold text-[#191F28] dark:text-[#F3F4F6] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
                                 />
                               </td>
                               <td className="py-2 px-3">
@@ -366,7 +366,7 @@ export function WorkoutExerciseCard({
                                       ),
                                     })
                                   }
-                                  className="w-16 sm:w-20 px-2.5 py-1.5 rounded-lg bg-white border border-[#D1D6DB] text-sm font-mono tabular-nums font-semibold text-[#191F28] focus:outline-none focus:border-[#0066FF]"
+                                  className="w-16 sm:w-20 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/10 text-sm font-mono tabular-nums font-semibold text-[#191F28] dark:text-[#F3F4F6] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
                                 />
                               </td>
                               <td className="py-2 px-3 text-center">
@@ -380,8 +380,8 @@ export function WorkoutExerciseCard({
                                   }
                                   className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.95] cursor-pointer ${
                                     set.completed
-                                      ? 'bg-[#16A34A] text-white border-[#16A34A]'
-                                      : 'bg-[#F4F6F8] text-[#8B95A1] border-[#D1D6DB] hover:border-[#16A34A] hover:text-[#16A34A]'
+                                      ? 'bg-[#00C853] text-white border-[#00C853]'
+                                      : 'bg-[#F4F6F8] dark:bg-[#22252E] text-[#8B95A1] border-[#D1D6DB] dark:border-white/10 hover:border-[#00C853] hover:text-[#00C853]'
                                   }`}
                                 >
                                   <Check className="w-4 h-4" />
@@ -393,7 +393,7 @@ export function WorkoutExerciseCard({
                                   disabled={!isWarmup && workingSets.length <= 1}
                                   onClick={() => onDeleteSet(set.id)}
                                   aria-label="刪除此組"
-                                  className="p-1.5 rounded-lg text-[#8B95A1] hover:text-red-600 disabled:opacity-30 transition-transform duration-150 active:scale-[0.95] cursor-pointer"
+                                  className="p-1.5 rounded-lg text-[#8B95A1] hover:text-red-600 dark:hover:text-red-400 disabled:opacity-30 transition-transform duration-150 active:scale-[0.95] cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>

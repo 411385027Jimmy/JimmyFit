@@ -18,27 +18,30 @@ function getRegionColors(status: MuscleRecoveryInfo['status']) {
   switch (status) {
     case 'FATIGUED':
       return {
-        fill: 'rgba(234, 88, 12, 0.78)',
+        fill: 'rgba(234, 88, 12, 0.8)',
         stroke: '#ea580c',
-        text: 'text-orange-600',
-        badge: 'bg-orange-50 text-orange-700 border-orange-200',
+        text: 'text-orange-600 dark:text-orange-400',
+        badge:
+          'bg-orange-50 dark:bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-500/30',
         statusText: '恢復中',
       };
     case 'RECOVERING':
       return {
-        fill: 'rgba(245, 158, 11, 0.75)',
+        fill: 'rgba(245, 158, 11, 0.78)',
         stroke: '#d97706',
-        text: 'text-amber-600',
-        badge: 'bg-amber-50 text-amber-700 border-amber-200',
+        text: 'text-amber-600 dark:text-amber-400',
+        badge:
+          'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
         statusText: '接近恢復',
       };
     case 'READY':
     default:
       return {
-        fill: 'rgba(34, 197, 94, 0.85)',
-        stroke: '#16a34a',
-        text: 'text-[#16A34A]',
-        badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        fill: 'rgba(0, 200, 83, 0.85)',
+        stroke: '#00C853',
+        text: 'text-[#00C853]',
+        badge:
+          'bg-emerald-50 dark:bg-[#00C853]/15 text-emerald-700 dark:text-[#00C853] border-emerald-200 dark:border-[#00C853]/30',
         statusText: '已恢復',
       };
   }
@@ -67,19 +70,19 @@ export function MuscleRecoveryHeatmap({
   };
 
   return (
-    <div className="rounded-xl bg-[#F4F6F8] p-4 sm:p-5 space-y-4">
+    <div className="rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] p-4 sm:p-5 space-y-4">
       {/* Header & Legend */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-bold text-[#191F28]">
+          <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
             從已恢復的肌群開始訓練
           </h3>
-          <p className="text-xs text-[#6B7684] mt-0.5">
+          <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] mt-0.5">
             依據過去 72 小時訓練紀錄自動估算，點擊任一部位查看或篩選動作
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#4E5968]">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#4E5968] dark:text-[#9CA3AF]">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
             0–24h 疲勞
@@ -89,7 +92,7 @@ export function MuscleRecoveryHeatmap({
             24–48h 恢復中
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#22C55E]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#00C853]" />
             48h+ 已恢復
           </span>
         </div>
@@ -100,8 +103,8 @@ export function MuscleRecoveryHeatmap({
         {/* Front & Back SVG Silhouettes */}
         <div className="lg:col-span-7 grid grid-cols-2 gap-3">
           {/* Front View */}
-          <div className="rounded-xl bg-white p-3 flex flex-col items-center">
-            <span className="text-[11px] font-semibold text-[#6B7684] mb-1">
+          <div className="rounded-xl bg-white dark:bg-[#22252E] p-3 flex flex-col items-center">
+            <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF] mb-1">
               正面視圖
             </span>
             <svg
@@ -181,8 +184,8 @@ export function MuscleRecoveryHeatmap({
           </div>
 
           {/* Back View */}
-          <div className="rounded-xl bg-white p-3 flex flex-col items-center">
-            <span className="text-[11px] font-semibold text-[#6B7684] mb-1">
+          <div className="rounded-xl bg-white dark:bg-[#22252E] p-3 flex flex-col items-center">
+            <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF] mb-1">
               背面視圖
             </span>
             <svg
@@ -258,9 +261,9 @@ export function MuscleRecoveryHeatmap({
 
         {/* Selected Muscle Status & Quick Selector Grid */}
         <div className="lg:col-span-5 space-y-3">
-          <div className="p-4 rounded-xl bg-white space-y-3">
+          <div className="p-4 rounded-xl bg-white dark:bg-[#22252E] space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-base font-bold text-[#191F28]">
+              <h4 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
                 {selected.label}
               </h4>
               <span
@@ -272,14 +275,16 @@ export function MuscleRecoveryHeatmap({
 
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="text-[#6B7684]">預估恢復度</span>
+                <span className="text-[#6B7684] dark:text-[#9CA3AF]">
+                  預估恢復度
+                </span>
                 <span
                   className={`text-lg font-bold font-mono tabular-nums ${selectedColor.text}`}
                 >
                   {selected.recoveryPercent}%
                 </span>
               </div>
-              <div className="h-2 rounded-full bg-[#E5E8EB] overflow-hidden">
+              <div className="h-2 rounded-full bg-[#E5E8EB] dark:bg-white/10 overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
@@ -288,7 +293,7 @@ export function MuscleRecoveryHeatmap({
                   }}
                 />
               </div>
-              <p className="text-xs text-[#6B7684] pt-1">
+              <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] pt-1">
                 {selected.hoursSinceTrained === null
                   ? '過去 72 小時內尚未訓練，狀態充沛，適合安排訓練。'
                   : `距上次訓練約 ${selected.hoursSinceTrained} 小時前。`}
@@ -301,7 +306,7 @@ export function MuscleRecoveryHeatmap({
                 onClick={() =>
                   onSelectMuscleFilter(selected.filterKey, selected.label)
                 }
-                className="w-full py-2.5 px-3 rounded-lg text-xs font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                className="w-full py-2.5 px-3 rounded-lg text-xs font-semibold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
               >
                 挑選「{selected.label}」動作加入課表
               </button>
@@ -321,11 +326,11 @@ export function MuscleRecoveryHeatmap({
                   onClick={() => setSelectedId(id)}
                   className={`px-2.5 py-2 rounded-lg text-left border transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] cursor-pointer ${
                     isSelected
-                      ? 'bg-[#EFF6FF] border-[#0066FF]'
-                      : 'bg-white border-transparent hover:border-[#D1D6DB]'
+                      ? 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 border-[#0066FF] dark:border-[#1677FF]'
+                      : 'bg-white dark:bg-[#22252E] border-transparent hover:border-[#D1D6DB] dark:hover:border-white/15'
                   }`}
                 >
-                  <div className="text-[11px] font-semibold text-[#333D4B] truncate">
+                  <div className="text-[11px] font-semibold text-[#333D4B] dark:text-[#E5E7EB] truncate">
                     {info.label}
                   </div>
                   <div

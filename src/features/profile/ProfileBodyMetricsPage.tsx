@@ -3,11 +3,13 @@ import { AnimatePresence } from 'framer-motion';
 import {
   Award,
   Edit3,
+  Palette,
   Plus,
   RotateCcw,
   Trash2,
   User,
 } from 'lucide-react';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import { EXERCISES } from '../../data/exercises';
 import {
   deleteBodyMetric,
@@ -53,20 +55,20 @@ function computeDeltaTag(
   if (!hasLatest) {
     return {
       text: '輸入前',
-      cls: 'bg-[#E5E8EB] text-[#6B7684]',
+      cls: 'bg-[#E5E8EB] dark:bg-white/10 text-[#6B7684] dark:text-[#9CA3AF]',
     };
   }
   if (delta === null) {
     return {
       text: '首筆基準',
-      cls: 'bg-[#EFF6FF] text-[#0066FF]',
+      cls: 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 text-[#0066FF] dark:text-[#4096FF]',
     };
   }
   const unit = key === 'bodyFatPct' ? '%' : 'kg';
   if (Math.abs(delta) < 0.05) {
     return {
       text: `0.0 ${unit}`,
-      cls: 'bg-[#F4F6F8] text-[#6B7684]',
+      cls: 'bg-[#F4F6F8] dark:bg-white/10 text-[#6B7684] dark:text-[#9CA3AF]',
     };
   }
   const sign = delta > 0 ? '+' : '';
@@ -77,8 +79,8 @@ function computeDeltaTag(
       text,
       cls:
         delta > 0
-          ? 'bg-emerald-50 text-emerald-700'
-          : 'bg-amber-50 text-amber-700',
+          ? 'bg-emerald-50 dark:bg-[#00C853]/15 text-emerald-700 dark:text-[#00C853]'
+          : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300',
     };
   }
   if (key === 'bodyFatPct') {
@@ -86,13 +88,13 @@ function computeDeltaTag(
       text,
       cls:
         delta < 0
-          ? 'bg-emerald-50 text-emerald-700'
-          : 'bg-amber-50 text-amber-700',
+          ? 'bg-emerald-50 dark:bg-[#00C853]/15 text-emerald-700 dark:text-[#00C853]'
+          : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300',
     };
   }
   return {
     text,
-    cls: 'bg-[#EFF6FF] text-[#0066FF]',
+    cls: 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 text-[#0066FF] dark:text-[#4096FF]',
   };
 }
 
@@ -222,24 +224,42 @@ export function ProfileBodyMetricsPage({
 
   return (
     <div className="space-y-5 pb-12">
+      {/* Appearance Theme Switcher Bar (Auto / Light / Dark) */}
+      <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-white dark:bg-[#22252E] flex items-center justify-center text-[#0066FF] dark:text-[#4096FF]">
+            <Palette className="w-4 h-4" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6]">
+              外觀主題
+            </p>
+            <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF]">
+              支援跟隨系統自動切換，或手動指定亮色／暗色模式
+            </p>
+          </div>
+        </div>
+        <ThemeToggle layoutGroupId="profile-theme-toggle" />
+      </div>
+
       {/* User Profile Top Card (Gymwork-inspired) */}
-      <div className="p-5 rounded-xl bg-[#F4F6F8] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-14 h-14 rounded-full bg-[#EFF6FF] border-2 border-[#BFDBFE] flex items-center justify-center text-[#0066FF] shrink-0">
+          <div className="w-14 h-14 rounded-full bg-[#EFF6FF] dark:bg-[#1677FF]/20 border-2 border-[#BFDBFE] dark:border-[#1677FF]/40 flex items-center justify-center text-[#0066FF] dark:text-[#4096FF] shrink-0">
             <User className="w-7 h-7" />
           </div>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-[#191F28] tracking-tight">
+              <h2 className="text-lg font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
                 個人檔案與身體數據
               </h2>
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#0066FF] text-white">
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#0066FF] dark:bg-[#1677FF] text-white">
                 {strengthRank.tierLabel}級
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#4E5968]">
-              <span className="inline-flex items-center gap-1 font-mono tabular-nums font-semibold text-[#191F28]">
-                <Award className="w-3.5 h-3.5 text-[#0066FF]" />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#4E5968] dark:text-[#9CA3AF]">
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums font-semibold text-[#191F28] dark:text-[#F3F4F6]">
+                <Award className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
                 健力三項估算 {strengthRank.totalEstimated1RM}kg
               </span>
               {userProfile && (
@@ -248,7 +268,11 @@ export function ProfileBodyMetricsPage({
                     {GOAL_PRESCRIPTIONS[userProfile.goal].label} ·{' '}
                     {EXPERIENCE_LABELS[userProfile.experienceLevel]}
                   </span>
-                  <span className="font-mono tabular-nums text-[#6B7684]">
+                  <span className="font-mono tabular-nums text-[#6B7684] dark:text-[#9CA3AF]">
+                    {userProfile.gender
+                      ? `${userProfile.gender === 'female' ? '女性' : '男性'} · `
+                      : ''}
+                    {userProfile.age ? `${userProfile.age} 歲 · ` : ''}
                     身高 {userProfile.heightCm} cm
                   </span>
                 </>
@@ -261,7 +285,7 @@ export function ProfileBodyMetricsPage({
           <button
             type="button"
             onClick={onRestartOnboarding}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-[#EDF1F7] text-[#333D4B] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer self-start sm:self-center shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-[#22252E] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] text-[#333D4B] dark:text-[#F3F4F6] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer self-start sm:self-center shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             重新評估目標
@@ -270,7 +294,7 @@ export function ProfileBodyMetricsPage({
       </div>
 
       {/* Main Body Metrics Dashboard Card */}
-      <section className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] space-y-5">
+      <section className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-5">
         {/* Three-Column Core Metrics Cards (Weight / Skeletal Muscle / Body Fat) */}
         <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
           {kpiCards.map((card) => {
@@ -285,20 +309,20 @@ export function ProfileBodyMetricsPage({
                 key={card.key}
                 type="button"
                 onClick={() => setActiveMetric(card.key)}
-                className={`p-3 sm:p-4 rounded-xl bg-white text-center border-2 transition-[transform,border-color,box-shadow] duration-150 active:scale-[0.97] cursor-pointer space-y-1.5 ${
+                className={`p-3 sm:p-4 rounded-xl bg-white dark:bg-[#22252E] text-center border-2 transition-[transform,border-color,box-shadow] duration-150 active:scale-[0.97] cursor-pointer space-y-1.5 ${
                   isActive
-                    ? 'border-[#0066FF] shadow-xs'
-                    : 'border-transparent hover:border-[#D1D6DB]'
+                    ? 'border-[#0066FF] dark:border-[#1677FF] shadow-xs'
+                    : 'border-transparent hover:border-[#D1D6DB] dark:hover:border-white/15'
                 }`}
               >
-                <p className="text-xs font-medium text-[#6B7684]">
+                <p className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF]">
                   {card.label}
                 </p>
-                <p className="text-base sm:text-xl font-bold font-mono tabular-nums text-[#191F28] leading-tight">
+                <p className="text-base sm:text-xl font-bold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6] leading-tight">
                   {card.latestValue !== null
                     ? card.latestValue.toFixed(1)
                     : '-'}
-                  <span className="text-xs font-medium text-[#6B7684] ml-0.5">
+                  <span className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF] ml-0.5">
                     {card.unit}
                   </span>
                 </p>
@@ -327,7 +351,7 @@ export function ProfileBodyMetricsPage({
           <button
             type="button"
             onClick={() => setFormState({ open: true, editing: null })}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl text-sm font-bold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl text-sm font-bold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             新增紀錄
@@ -338,18 +362,20 @@ export function ProfileBodyMetricsPage({
       {/* Historical Body Metrics Records List */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-[#191F28]">歷史量測紀錄</h3>
-          <span className="text-xs font-mono tabular-nums text-[#6B7684]">
+          <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
+            歷史量測紀錄
+          </h3>
+          <span className="text-xs font-mono tabular-nums text-[#6B7684] dark:text-[#9CA3AF]">
             共 {sortedDesc.length} 筆
           </span>
         </div>
 
         {isLoading ? (
-          <div className="p-8 rounded-xl bg-[#F4F6F8] text-center text-sm text-[#6B7684]">
+          <div className="p-8 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] text-center text-sm text-[#6B7684] dark:text-[#9CA3AF]">
             正在載入體態紀錄...
           </div>
         ) : sortedDesc.length === 0 ? (
-          <div className="p-8 rounded-xl bg-[#F4F6F8] border border-dashed border-[#D1D6DB] text-center text-sm text-[#6B7684]">
+          <div className="p-8 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] border border-dashed border-[#D1D6DB] dark:border-white/15 text-center text-sm text-[#6B7684] dark:text-[#9CA3AF]">
             尚未有任何體態紀錄，點擊上方「+ 新增紀錄」開始追蹤你的進步。
           </div>
         ) : (
@@ -357,15 +383,15 @@ export function ProfileBodyMetricsPage({
             {sortedDesc.map((record) => (
               <div
                 key={record.date}
-                className="p-3.5 sm:p-4 rounded-xl bg-[#F4F6F8] flex items-center justify-between gap-3"
+                className="p-3.5 sm:p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] flex items-center justify-between gap-3"
               >
                 <div className="min-w-0 space-y-1">
-                  <p className="text-xs font-mono tabular-nums font-bold text-[#0066FF]">
+                  <p className="text-xs font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
                     {record.date}
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm font-mono tabular-nums text-[#191F28]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
                     <span>
-                      <span className="font-sans text-[#6B7684] mr-1">
+                      <span className="font-sans text-[#6B7684] dark:text-[#9CA3AF] mr-1">
                         體重
                       </span>
                       <span className="font-bold">
@@ -374,7 +400,7 @@ export function ProfileBodyMetricsPage({
                     </span>
                     {record.skeletalMuscleKg !== undefined && (
                       <span>
-                        <span className="font-sans text-[#6B7684] mr-1">
+                        <span className="font-sans text-[#6B7684] dark:text-[#9CA3AF] mr-1">
                           骨骼肌
                         </span>
                         <span className="font-bold">
@@ -384,7 +410,7 @@ export function ProfileBodyMetricsPage({
                     )}
                     {record.bodyFatPct !== undefined && (
                       <span>
-                        <span className="font-sans text-[#6B7684] mr-1">
+                        <span className="font-sans text-[#6B7684] dark:text-[#9CA3AF] mr-1">
                           體脂
                         </span>
                         <span className="font-bold">
@@ -402,7 +428,7 @@ export function ProfileBodyMetricsPage({
                       setFormState({ open: true, editing: record })
                     }
                     aria-label={`編輯 ${record.date} 紀錄`}
-                    className="p-2 rounded-lg bg-white hover:bg-[#EDF1F7] text-[#4E5968] hover:text-[#191F28] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                    className="p-2 rounded-lg bg-white dark:bg-[#22252E] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                   </button>
@@ -410,7 +436,7 @@ export function ProfileBodyMetricsPage({
                     type="button"
                     onClick={() => void handleDeleteRecord(record.date)}
                     aria-label={`刪除 ${record.date} 紀錄`}
-                    className="p-2 rounded-lg bg-white hover:bg-red-50 text-[#6B7684] hover:text-red-600 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
+                    className="p-2 rounded-lg bg-white dark:bg-[#22252E] hover:bg-red-50 dark:hover:bg-red-500/15 text-[#6B7684] dark:text-[#9CA3AF] hover:text-red-600 dark:hover:text-red-400 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

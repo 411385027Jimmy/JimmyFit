@@ -108,11 +108,15 @@ export interface WorkoutLog {
   analysisReportId?: string;
 }
 
+export type Gender = 'male' | 'female';
+
 export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced';
 
 export type MuscleFocusTag = '胸' | '背' | '腿' | '肩' | '手' | '核心';
 
 export interface UserProfile {
+  gender?: Gender;
+  age?: number;
   goal: 'hypertrophy' | 'strength' | 'fat_loss';
   experienceLevel: ExperienceLevel;
   daysPerWeek: number;
@@ -170,6 +174,7 @@ export interface WorkoutPlan {
   sessionDurationMin: number;
   focusMuscles?: MuscleFocusTag[];
   avoidMuscles?: MuscleFocusTag[];
+  physiologyNotes?: string[];
   days: WorkoutPlanDay[];
   createdAt: number;
   updatedAt: number;
