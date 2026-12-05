@@ -44,6 +44,7 @@ export interface OnboardingWizardProps {
     preGeneratedPlan?: WorkoutPlan,
   ) => Promise<void> | void;
   onSkip: () => void;
+  onGoogleSignIn?: () => void;
 }
 
 const TOTAL_STEPS = 7;
@@ -416,6 +417,7 @@ function CoachQuestionHeader({
 export function OnboardingWizard({
   onComplete,
   onSkip,
+  onGoogleSignIn,
 }: OnboardingWizardProps) {
   const [phase, setPhase] = useState<WizardPhase>('questions');
   const [step, setStep] = useState(1);
@@ -1099,6 +1101,18 @@ export function OnboardingWizard({
                     );
                   })}
                 </div>
+
+                {onGoogleSignIn && (
+                  <div className="pt-2 text-center">
+                    <button
+                      type="button"
+                      onClick={onGoogleSignIn}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[#F4F6F8] dark:bg-[#181A20] hover:bg-[#EDF1F7] dark:hover:bg-[#1F222A] text-[#4E5968] dark:text-[#D1D5DB] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                    >
+                      已有帳號？使用 Google 登入還原雲端資料
+                    </button>
+                  </div>
+                )}
               </>
             )}
 

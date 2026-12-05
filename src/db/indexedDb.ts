@@ -12,6 +12,12 @@ import type {
 const DB_NAME = 'ironflow-ai-db';
 const DB_VERSION = 2;
 
+function emitLocalDataChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('ironflow:local-data-changed'));
+  }
+}
+
 interface IronFlowDB extends DBSchema {
   exercises: {
     key: string;
@@ -144,7 +150,9 @@ export async function getExerciseById(
 
 export async function saveWorkoutLog(log: WorkoutLog): Promise<string> {
   const db = await getDB();
-  return db.put('workoutLogs', log);
+  const key = await db.put('workoutLogs', log);
+  emitLocalDataChanged();
+  return key;
 }
 
 export async function getAllWorkoutLogs(): Promise<WorkoutLog[]> {
@@ -163,6 +171,7 @@ export async function getWorkoutLogById(
 export async function deleteWorkoutLog(id: string): Promise<void> {
   const db = await getDB();
   await db.delete('workoutLogs', id);
+  emitLocalDataChanged();
 }
 
 /**
@@ -230,7 +239,9 @@ export async function deleteAnalysisReport(id: string): Promise<void> {
 
 export async function saveWorkoutPlan(plan: WorkoutPlan): Promise<string> {
   const db = await getDB();
-  return db.put('workoutPlans', plan);
+  const key = await db.put('workoutPlans', plan);
+  emitLocalDataChanged();
+  return key;
 }
 
 export async function getAllWorkoutPlans(): Promise<WorkoutPlan[]> {
@@ -242,6 +253,7 @@ export async function getAllWorkoutPlans(): Promise<WorkoutPlan[]> {
 export async function deleteWorkoutPlan(id: string): Promise<void> {
   const db = await getDB();
   await db.delete('workoutPlans', id);
+  emitLocalDataChanged();
 }
 
 // ==========================================
@@ -252,7 +264,9 @@ export async function saveBodyMetric(
   record: BodyMetricRecord,
 ): Promise<string> {
   const db = await getDB();
-  return db.put('body_metrics', record);
+  const key = await db.put('body_metrics', record);
+  emitLocalDataChanged();
+  return key;
 }
 
 export async function getAllBodyMetrics(): Promise<BodyMetricRecord[]> {
@@ -264,4 +278,5 @@ export async function getAllBodyMetrics(): Promise<BodyMetricRecord[]> {
 export async function deleteBodyMetric(date: string): Promise<void> {
   const db = await getDB();
   await db.delete('body_metrics', date);
+  emitLocalDataChanged();
 }

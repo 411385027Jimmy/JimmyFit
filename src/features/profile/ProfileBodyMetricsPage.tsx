@@ -9,6 +9,7 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
+import { CloudAccountCard } from '../../components/CloudAccountCard';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { EXERCISES } from '../../data/exercises';
 import {
@@ -17,6 +18,7 @@ import {
   getAllWorkoutLogs,
   saveBodyMetric,
 } from '../../db/indexedDb';
+import { CLOUD_SYNCED_EVENT, type useCloudAuth } from '../../lib/cloudSync';
 import type {
   BodyMetricRecord,
   Exercise,
@@ -36,6 +38,7 @@ import { BodyMetricsChart, type MetricChartKey } from './BodyMetricsChart';
 export interface ProfileBodyMetricsPageProps {
   userProfile: UserProfile | null;
   onRestartOnboarding?: () => void;
+  cloudAuth?: ReturnType<typeof useCloudAuth>;
 }
 
 interface MetricCardSummary {
@@ -101,6 +104,7 @@ function computeDeltaTag(
 export function ProfileBodyMetricsPage({
   userProfile,
   onRestartOnboarding,
+  cloudAuth,
 }: ProfileBodyMetricsPageProps) {
   const [records, setRecords] = useState<BodyMetricRecord[]>([]);
   const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>([]);
@@ -129,8 +133,13 @@ export function ProfileBodyMetricsPage({
       }
     }
     void fetchAll();
+    const onCloudSynced = () => {
+      void fetchAll();
+    };
+    window.addEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
     return () => {
       mounted = false;
+      window.removeEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
     };
   }, []);
 
@@ -241,6 +250,21 @@ export function ProfileBodyMetricsPage({
         </div>
         <ThemeToggle layoutGroupId="profile-theme-toggle" />
       </div>
+
+      {/* Google Auth & Cross-Device Cloud Sync Card */}
+      {cloudAuth && (
+        <CloudAccountCard
+          isConfigured={cloudAuth.isConfigured}
+          user={cloudAuth.user}
+          isLoadingAuth={cloudAuth.isLoadingAuth}
+          isSyncing={cloudAuth.isSyncing}
+          lastSyncedAt={cloudAuth.lastSyncedAt}
+          syncError={cloudAuth.syncError}
+          onSignInGoogle={() => void cloudAuth.signInWithGoogle()}
+          onSignOut={() => void cloudAuth.signOut()}
+          onSyncNow={() => void cloudAuth.syncNow()}
+        />
+      )}
 
       {/* User Profile Top Card (Gymwork-inspired) */}
       <div className="p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] flex flex-col sm:flex-row sm:items-center justify-between gap-4">

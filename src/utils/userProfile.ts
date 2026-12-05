@@ -18,6 +18,9 @@ export function getSavedUserProfile(): UserProfile | null {
 export function saveUserProfile(profile: UserProfile): void {
   try {
     localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(profile));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('ironflow:local-data-changed'));
+    }
   } catch {
     // Ignore storage quota errors
   }
@@ -37,6 +40,9 @@ export function saveActivePlanId(planId: string | null): void {
       localStorage.setItem(ACTIVE_PLAN_ID_KEY, planId);
     } else {
       localStorage.removeItem(ACTIVE_PLAN_ID_KEY);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('ironflow:local-data-changed'));
     }
   } catch {
     // Ignore storage quota errors

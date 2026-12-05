@@ -10,6 +10,7 @@ import { PlannerPage } from './features/planner/PlannerPage';
 import { generateWeeklyWorkoutPlan } from './features/planner/planGenerator';
 import { getTodayIsoDate } from './features/planner/workoutGenerator';
 import { ProfileBodyMetricsPage } from './features/profile/ProfileBodyMetricsPage';
+import { CLOUD_SYNCED_EVENT, useCloudAuth } from './lib/cloudSync';
 import { useThemeMode } from './lib/theme';
 import type {
   MovementArchetype,
@@ -65,6 +66,7 @@ function readInitialNavigation(): {
 
 export function App() {
   useThemeMode();
+  const cloudAuth = useCloudAuth();
   const initialNav = readInitialNavigation();
   const [userProfile, setUserProfile] = useState<UserProfile | null>(() =>
     getSavedUserProfile(),
@@ -171,6 +173,26 @@ export function App() {
     };
   }, [handleAnalyzeExercise]);
 
+  useEffect(() => {
+    const onCloudSynced = (event: Event) => {
+      const syncedProfile = (
+        event as CustomEvent<{ userProfile?: UserProfile | null }>
+      ).detail?.userProfile;
+      if (syncedProfile) {
+        setUserProfile(syncedProfile);
+      } else {
+        const latest = getSavedUserProfile();
+        if (latest) setUserProfile(latest);
+      }
+      setPlanRefreshKey((k) => k + 1);
+    };
+
+    window.addEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
+    return () => {
+      window.removeEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
+    };
+  }, []);
+
   const handleTabChange = (tab: NavTab) => {
     setActiveTab(tab);
     const nextPath =
@@ -201,6 +223,11 @@ export function App() {
         <OnboardingWizard
           onComplete={handleOnboardingComplete}
           onSkip={handleOnboardingSkip}
+          onGoogleSignIn={
+            cloudAuth.isConfigured && !cloudAuth.user
+              ? () => void cloudAuth.signInWithGoogle()
+              : undefined
+          }
         />
       ) : (
         <Layout activeTab={activeTab} onTabChange={handleTabChange}>
@@ -230,6 +257,7 @@ export function App() {
             <ProfileBodyMetricsPage
               userProfile={userProfile}
               onRestartOnboarding={handleRestartOnboarding}
+              cloudAuth={cloudAuth}
             />
           )}
         </Layout>
