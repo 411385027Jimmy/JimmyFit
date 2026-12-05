@@ -2,10 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { Layout, type NavTab } from './components/Layout';
 import { EXERCISES } from './data/exercises';
+import { saveBodyMetric, saveWorkoutPlan } from './db/indexedDb';
 import { AnalyzerPage } from './features/analyzer/AnalyzerPage';
 import { HistoryPage } from './features/history/HistoryPage';
+import { OnboardingWizard } from './features/onboarding/OnboardingWizard';
 import { PlannerPage } from './features/planner/PlannerPage';
-import type { MovementArchetype } from './types/fitness';
+import { generateWeeklyWorkoutPlan } from './features/planner/planGenerator';
+import { getTodayIsoDate } from './features/planner/workoutGenerator';
+import type { MovementArchetype, UserProfile } from './types/fitness';
+import { saveBodyweightKg } from './utils/trainingStats';
+import {
+  getSavedUserProfile,
+  saveActivePlanId,
+  saveUserProfile,
+} from './utils/userProfile';
 
 interface AnalyzerTarget {
   exerciseId: string;
@@ -45,10 +55,67 @@ function readInitialNavigation(): {
 
 export function App() {
   const initialNav = readInitialNavigation();
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(() =>
+    getSavedUserProfile(),
+  );
+  const [planRefreshKey, setPlanRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState<NavTab>(initialNav.tab);
   const [analyzerTarget, setAnalyzerTarget] = useState<AnalyzerTarget | null>(
     initialNav.target,
   );
+
+  const handleOnboardingComplete = useCallback(async (profile: UserProfile) => {
+    saveUserProfile(profile);
+    saveBodyweightKg(profile.weightKg);
+
+    const generatedPlan = generateWeeklyWorkoutPlan(EXERCISES, {
+      goal: profile.goal,
+      experienceLevel: profile.experienceLevel,
+      daysPerWeek: profile.daysPerWeek,
+      sessionDurationMin: profile.sessionDurationMin,
+      environment: profile.environment,
+    });
+    saveActivePlanId(generatedPlan.id);
+
+    const persistWithTimeout = Promise.allSettled([
+      saveBodyMetric({
+        date: getTodayIsoDate(),
+        weightKg: profile.weightKg,
+        skeletalMuscleKg: profile.skeletalMuscleKg,
+        bodyFatPct: profile.bodyFatPct,
+        updatedAt: Date.now(),
+      }),
+      saveWorkoutPlan(generatedPlan),
+    ]);
+
+    const timeout = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 1500);
+    });
+
+    await Promise.race([persistWithTimeout, timeout]);
+
+    setUserProfile(profile);
+    setPlanRefreshKey((k) => k + 1);
+    setActiveTab('planner');
+  }, []);
+
+  const handleOnboardingSkip = useCallback(() => {
+    const now = Date.now();
+    const skippedProfile: UserProfile = {
+      goal: 'hypertrophy',
+      experienceLevel: 'intermediate',
+      daysPerWeek: 4,
+      sessionDurationMin: 60,
+      environment: 'full_gym',
+      heightCm: 170,
+      weightKg: 70,
+      skipped: true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    saveUserProfile(skippedProfile);
+    setUserProfile(skippedProfile);
+  }, []);
 
   const handleAnalyzeExercise = useCallback(
     (exerciseId: string, archetype?: MovementArchetype) => {
@@ -96,25 +163,36 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Layout activeTab={activeTab} onTabChange={handleTabChange}>
-        {activeTab === 'planner' && (
-          <PlannerPage onAnalyzeExercise={handleAnalyzeExercise} />
-        )}
-        {activeTab === 'analyzer' && (
-          <AnalyzerPage
-            initialExerciseId={analyzerTarget?.exerciseId}
-            initialArchetype={analyzerTarget?.archetype}
-            selectionRequestKey={analyzerTarget?.requestKey}
-            onViewHistory={() => handleTabChange('history')}
-          />
-        )}
-        {activeTab === 'history' && (
-          <HistoryPage
-            onAnalyzeExercise={handleAnalyzeExercise}
-            onNavigateTab={handleTabChange}
-          />
-        )}
-      </Layout>
+      {!userProfile ? (
+        <OnboardingWizard
+          onComplete={handleOnboardingComplete}
+          onSkip={handleOnboardingSkip}
+        />
+      ) : (
+        <Layout activeTab={activeTab} onTabChange={handleTabChange}>
+          {activeTab === 'planner' && (
+            <PlannerPage
+              userProfile={userProfile}
+              planRefreshKey={planRefreshKey}
+              onAnalyzeExercise={handleAnalyzeExercise}
+            />
+          )}
+          {activeTab === 'analyzer' && (
+            <AnalyzerPage
+              initialExerciseId={analyzerTarget?.exerciseId}
+              initialArchetype={analyzerTarget?.archetype}
+              selectionRequestKey={analyzerTarget?.requestKey}
+              onViewHistory={() => handleTabChange('history')}
+            />
+          )}
+          {activeTab === 'history' && (
+            <HistoryPage
+              onAnalyzeExercise={handleAnalyzeExercise}
+              onNavigateTab={handleTabChange}
+            />
+          )}
+        </Layout>
+      )}
     </MotionConfig>
   );
 }

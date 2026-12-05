@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Activity, BarChart3, Dumbbell } from 'lucide-react';
 import { NAV_SPRING, PAGE_TRANSITION } from '../lib/motion';
 
@@ -108,18 +108,15 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
       {/* Main Content Area with Page Fade + Slight Vertical Slide */}
       <main className="flex-1 md:pl-60 pb-20 md:pb-8">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={PAGE_TRANSITION}
-              style={{ willChange: 'transform, opacity' }}
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={PAGE_TRANSITION}
+            style={{ willChange: 'transform, opacity' }}
+          >
+            {children}
+          </motion.div>
         </div>
       </main>
 

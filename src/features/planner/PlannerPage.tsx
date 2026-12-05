@@ -7,22 +7,29 @@ import {
   Plus,
   RotateCcw,
   Save,
+  X,
 } from 'lucide-react';
 import { MuscleRecoveryHeatmap } from '../../components/MuscleRecoveryHeatmap';
 import { PAGE_TRANSITION } from '../../lib/motion';
 import { EXERCISES } from '../../data/exercises';
 import {
+  deleteWorkoutPlan,
   getAllExercises,
   getAllWorkoutLogs,
+  getAllWorkoutPlans,
   getDB,
   getLatestCompletedSetsByExercise,
   saveWorkoutLog,
+  saveWorkoutPlan,
   seedExercisesIfEmpty,
 } from '../../db/indexedDb';
 import type {
   Exercise,
   MovementArchetype,
+  UserProfile,
   WorkoutLog,
+  WorkoutPlan,
+  WorkoutPlanDay,
   WorkoutSet,
 } from '../../types/fitness';
 import {
@@ -32,7 +39,11 @@ import {
   generateWarmupSetsForWeight,
   getSavedBodyweightKg,
 } from '../../utils/trainingStats';
+import { getActivePlanId, saveActivePlanId } from '../../utils/userProfile';
+import { AiPlanGeneratorSheet } from './AiPlanGeneratorSheet';
 import { ExercisePickerModal } from './ExercisePickerModal';
+import { MyPlansSection } from './MyPlansSection';
+import { PlanDayEditorSheet } from './PlanDayEditorSheet';
 import { PlannerWizard } from './PlannerWizard';
 import { PlateCalculatorModal } from './PlateCalculatorModal';
 import { RestTimerFloating } from './RestTimerFloating';
@@ -40,6 +51,11 @@ import {
   WorkoutSummaryModal,
   type WorkoutSummaryData,
 } from './WorkoutSummaryModal';
+import {
+  createSessionFromPlanDay,
+  generateWeeklyWorkoutPlan,
+  type AiPlanGeneratorInput,
+} from './planGenerator';
 import {
   ENVIRONMENT_LABELS,
   GOAL_PRESCRIPTIONS,
@@ -55,10 +71,18 @@ import {
 } from './workoutGenerator';
 
 interface PlannerPageProps {
+  userProfile?: UserProfile | null;
+  planRefreshKey?: number;
   onAnalyzeExercise?: (
     exerciseId: string,
     archetype?: MovementArchetype,
   ) => void;
+}
+
+function formatTodayHeader(): string {
+  const now = new Date();
+  const weekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+  return `${now.getMonth() + 1}月 ${now.getDate()}日(${weekdays[now.getDay()]})`;
 }
 
 const ACTIVE_SESSION_STORAGE_KEY = 'ironflow-active-session-v1';
@@ -108,9 +132,18 @@ function playTimerDoneBeep() {
   }
 }
 
-export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
+export function PlannerPage({
+  userProfile = null,
+  planRefreshKey = 0,
+  onAnalyzeExercise,
+}: PlannerPageProps) {
   const [exercises, setExercises] = useState<Exercise[]>(EXERCISES);
-  const [config, setConfig] = useState<PlannerConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<PlannerConfig>(() => ({
+    goal: userProfile?.goal ?? DEFAULT_CONFIG.goal,
+    environment: userProfile?.environment ?? DEFAULT_CONFIG.environment,
+    splitFamily: DEFAULT_CONFIG.splitFamily,
+    splitFocus: DEFAULT_CONFIG.splitFocus,
+  }));
   const [session, setSession] = useState<ActiveWorkoutSession | null>(() => {
     try {
       const raw = localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
@@ -124,7 +157,16 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
   );
   const [restTimer, setRestTimer] = useState<RestTimerState | null>(null);
   const [pickerState, setPickerState] = useState<PickerState>({ open: false });
-  const [showWizard, setShowWizard] = useState<boolean>(() => !session);
+  const [showWizard, setShowWizard] = useState<boolean>(false);
+  const [plans, setPlans] = useState<WorkoutPlan[]>([]);
+  const [activePlanId, setActivePlanId] = useState<string | null>(() =>
+    getActivePlanId(),
+  );
+  const [aiGeneratorOpen, setAiGeneratorOpen] = useState(false);
+  const [editingDayTarget, setEditingDayTarget] = useState<{
+    planId: string;
+    dayId: string;
+  } | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [previousSetsMap, setPreviousSetsMap] = useState<
@@ -157,6 +199,51 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
   useEffect(() => {
     void refreshTrainingHistory(session?.id);
   }, [refreshTrainingHistory, session?.id]);
+
+  // 載入「我的課表」多套週課表清單
+  useEffect(() => {
+    let mounted = true;
+    async function loadPlans() {
+      try {
+        const savedPlans = await getAllWorkoutPlans();
+        if (!mounted) return;
+        setPlans(savedPlans);
+        const storedActiveId = getActivePlanId();
+        if (
+          storedActiveId &&
+          savedPlans.some((p) => p.id === storedActiveId)
+        ) {
+          setActivePlanId(storedActiveId);
+        } else if (savedPlans[0]) {
+          setActivePlanId(savedPlans[0].id);
+          saveActivePlanId(savedPlans[0].id);
+        } else {
+          setActivePlanId(null);
+        }
+
+        // 若進行中的訓練來自已被刪除的週課表，自動清理殘留畫面
+        setSession((prev) => {
+          if (!prev) return prev;
+          if (
+            prev.sourcePlanId &&
+            !savedPlans.some((p) => p.id === prev.sourcePlanId)
+          ) {
+            return null;
+          }
+          if (savedPlans.length === 0 && prev.title.includes(' · Day ')) {
+            return null;
+          }
+          return prev;
+        });
+      } catch {
+        // Ignore IndexedDB read errors
+      }
+    }
+    void loadPlans();
+    return () => {
+      mounted = false;
+    };
+  }, [planRefreshKey]);
 
   const exerciseMap = useMemo(() => {
     const m = new Map<string, Exercise>();
@@ -237,6 +324,141 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
       setStatusNotice((prev) => (prev === message ? null : prev));
     }, 4000);
   }, []);
+
+  const handleSelectPlan = (planId: string) => {
+    setActivePlanId(planId);
+    saveActivePlanId(planId);
+  };
+
+  const handleRenamePlan = async (planId: string, nextName: string) => {
+    const target = plans.find((p) => p.id === planId);
+    if (!target) return;
+    const updated: WorkoutPlan = {
+      ...target,
+      name: nextName,
+      updatedAt: Date.now(),
+    };
+    setPlans((prev) => prev.map((p) => (p.id === planId ? updated : p)));
+    setSession((prev) => {
+      if (!prev) return prev;
+      const matchesPlan =
+        prev.sourcePlanId === planId ||
+        prev.title.startsWith(`${target.name} · `);
+      if (!matchesPlan) return prev;
+      const suffix = prev.title.includes(' · ')
+        ? prev.title.slice(prev.title.indexOf(' · '))
+        : '';
+      return { ...prev, title: `${nextName}${suffix}`, sourcePlanId: planId };
+    });
+    await saveWorkoutPlan(updated).catch(() => {});
+    showToast(`課表已重新命名為「${nextName}」`);
+  };
+
+  const handleDuplicatePlan = async (planId: string) => {
+    const target = plans.find((p) => p.id === planId);
+    if (!target) return;
+    const now = Date.now();
+    const copy: WorkoutPlan = {
+      ...target,
+      id: `plan-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      name: `${target.name} (複本)`,
+      days: target.days.map((d, idx) => ({
+        ...d,
+        id: `day-${now.toString(36)}-${idx}`,
+        exercises: d.exercises.map((e, eIdx) => ({
+          ...e,
+          id: `pde-${now.toString(36)}-${idx}-${eIdx}`,
+        })),
+      })),
+      createdAt: now,
+      updatedAt: now,
+    };
+    setPlans((prev) => [copy, ...prev]);
+    setActivePlanId(copy.id);
+    saveActivePlanId(copy.id);
+    await saveWorkoutPlan(copy).catch(() => {});
+    showToast(`已複製課表「${copy.name}」`);
+  };
+
+  const handleDeletePlan = async (planId: string) => {
+    const target = plans.find((p) => p.id === planId);
+    const remaining = plans.filter((p) => p.id !== planId);
+    setPlans(remaining);
+    if (activePlanId === planId) {
+      const nextId = remaining[0]?.id ?? null;
+      setActivePlanId(nextId);
+      saveActivePlanId(nextId);
+    }
+    if (editingDayTarget?.planId === planId) {
+      setEditingDayTarget(null);
+    }
+    // 若下方正在執行的課表正是來自這套被刪除的課表，一併清除畫面上的進行中課表
+    setSession((prev) => {
+      if (!prev) return prev;
+      const isFromDeletedPlan =
+        prev.sourcePlanId === planId ||
+        (target ? prev.title.startsWith(`${target.name} ·`) : false);
+      if (isFromDeletedPlan) {
+        setRestTimer(null);
+        return null;
+      }
+      return prev;
+    });
+    await deleteWorkoutPlan(planId).catch(() => {});
+    showToast('已刪除課表（歷史訓練紀錄不受影響）');
+  };
+
+  const handleAiGenerateNewPlan = async (input: AiPlanGeneratorInput) => {
+    const newPlan = generateWeeklyWorkoutPlan(exercises, input);
+    setPlans((prev) => [newPlan, ...prev]);
+    setActivePlanId(newPlan.id);
+    saveActivePlanId(newPlan.id);
+    setAiGeneratorOpen(false);
+    await saveWorkoutPlan(newPlan).catch(() => {});
+    showToast(`已生成新課表「${newPlan.name}」（共 ${newPlan.days.length} 天）`);
+  };
+
+  const handleUpdatePlanDay = async (
+    planId: string,
+    updatedDay: WorkoutPlanDay,
+  ) => {
+    const target = plans.find((p) => p.id === planId);
+    if (!target) return;
+    const updatedPlan: WorkoutPlan = {
+      ...target,
+      days: target.days.map((d) => (d.id === updatedDay.id ? updatedDay : d)),
+      updatedAt: Date.now(),
+    };
+    setPlans((prev) => prev.map((p) => (p.id === planId ? updatedPlan : p)));
+    await saveWorkoutPlan(updatedPlan).catch(() => {});
+  };
+
+  const handleStartPlanDayWorkout = async (
+    plan: WorkoutPlan,
+    day: WorkoutPlanDay,
+  ) => {
+    const newSession = createSessionFromPlanDay(plan, day, exerciseMap);
+    setSession(newSession);
+    setShowWizard(false);
+    setRestTimer(null);
+    if (newSession.items[0]) {
+      setExpandedExerciseIds([newSession.items[0].exercise.id]);
+    }
+    try {
+      await saveWorkoutLog(toWorkoutLog(newSession));
+    } catch {
+      // Ignore draft save errors
+    }
+    showToast(`已載入「Day ${day.dayNumber} ${day.title}」，開始訓練！`);
+  };
+
+  const editingPlan = editingDayTarget
+    ? plans.find((p) => p.id === editingDayTarget.planId) ?? null
+    : null;
+  const editingDay =
+    editingPlan && editingDayTarget
+      ? editingPlan.days.find((d) => d.id === editingDayTarget.dayId) ?? null
+      : null;
 
   const handleGenerateWorkout = async () => {
     const newSession = generateWorkoutSession(exercises, config);
@@ -556,11 +778,14 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-xl bg-[#F4F6F8]">
         <div className="space-y-1">
+          <p className="text-xs font-mono tabular-nums font-bold text-[#0066FF]">
+            {formatTodayHeader()}
+          </p>
           <h2 className="text-xl font-bold text-[#191F28] tracking-tight">
             今日課表
           </h2>
           <p className="text-sm text-[#6B7684]">
-            依據目標與器材編排個人化訓練，紀錄組數重量與組間休息
+            管理多套週課表、自由編輯單日動作，或隨時呼叫 AI 客製化排課
           </p>
         </div>
 
@@ -584,16 +809,14 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
             </span>{' '}
             項
           </span>
-          {session && (
-            <button
-              type="button"
-              onClick={() => setShowWizard((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-[#EDF1F7] text-[#333D4B] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              {showWizard ? '收合設定' : '重新排課'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setShowWizard((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-[#EDF1F7] text-[#333D4B] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            {showWizard ? '收合快速排課' : '快速排課'}
+          </button>
         </div>
       </div>
 
@@ -644,7 +867,7 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
         )}
       </AnimatePresence>
 
-      {/* Setup Wizard */}
+      {/* Setup Wizard (Quick Single-Day / Free Workout) */}
       <AnimatePresence initial={false}>
         {showWizard && (
           <motion.div
@@ -662,6 +885,27 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* My Weekly Plans Hub & AI Plan Generator Entry */}
+      <MyPlansSection
+        plans={plans}
+        activePlanId={activePlanId}
+        exerciseMap={exerciseMap}
+        onSelectPlan={handleSelectPlan}
+        onRenamePlan={(planId, nextName) =>
+          void handleRenamePlan(planId, nextName)
+        }
+        onDuplicatePlan={(planId) => void handleDuplicatePlan(planId)}
+        onDeletePlan={(planId) => void handleDeletePlan(planId)}
+        onOpenAiGenerator={() => setAiGeneratorOpen(true)}
+        onOpenQuickFreeWorkout={() => setShowWizard((v) => !v)}
+        onEditDay={(plan, day) =>
+          setEditingDayTarget({ planId: plan.id, dayId: day.id })
+        }
+        onStartDayWorkout={(plan, day) =>
+          void handleStartPlanDayWorkout(plan, day)
+        }
+      />
 
       {/* Active Workout Player */}
       {session ? (
@@ -687,21 +931,39 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
                 </p>
               </div>
 
-              <div className="flex items-center divide-x divide-[#E5E8EB] bg-white rounded-lg px-1 py-2 self-start sm:self-center">
-                <div className="px-3">
-                  <div className="text-[11px] text-[#6B7684]">累積容量</div>
-                  <div className="text-sm font-mono tabular-nums font-bold text-[#191F28]">
-                    {stats.totalVolumeKg.toLocaleString()}{' '}
-                    <span className="text-xs font-normal text-[#6B7684]">kg</span>
+              <div className="flex items-center gap-2 self-start sm:self-center">
+                <div className="flex items-center divide-x divide-[#E5E8EB] bg-white rounded-lg px-1 py-2">
+                  <div className="px-3">
+                    <div className="text-[11px] text-[#6B7684]">累積容量</div>
+                    <div className="text-sm font-mono tabular-nums font-bold text-[#191F28]">
+                      {stats.totalVolumeKg.toLocaleString()}{' '}
+                      <span className="text-xs font-normal text-[#6B7684]">
+                        kg
+                      </span>
+                    </div>
+                  </div>
+                  <div className="px-3">
+                    <div className="text-[11px] text-[#6B7684]">動作數量</div>
+                    <div className="text-sm font-mono tabular-nums font-bold text-[#191F28]">
+                      {session.items.length}{' '}
+                      <span className="text-xs font-normal text-[#6B7684]">
+                        項
+                      </span>
+                    </div>
                   </div>
                 </div>
-                <div className="px-3">
-                  <div className="text-[11px] text-[#6B7684]">動作數量</div>
-                  <div className="text-sm font-mono tabular-nums font-bold text-[#191F28]">
-                    {session.items.length}{' '}
-                    <span className="text-xs font-normal text-[#6B7684]">項</span>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSession(null);
+                    setRestTimer(null);
+                  }}
+                  title="關閉目前訓練畫面"
+                  aria-label="關閉目前訓練畫面"
+                  className="p-2 rounded-lg bg-white hover:bg-red-50 text-[#6B7684] hover:text-red-600 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             </div>
 
@@ -796,7 +1058,8 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
           </div>
         </section>
       ) : (
-        !showWizard && (
+        !showWizard &&
+        plans.length === 0 && (
           <div className="p-8 rounded-xl bg-[#F4F6F8] border border-dashed border-[#D1D6DB] text-center space-y-3">
             <p className="text-sm text-[#4E5968]">
               尚未建立今日課表，點擊下方按鈕開始排課。
@@ -871,6 +1134,38 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
             key="workout-summary-sheet"
             summary={summaryModalData}
             onClose={() => setSummaryModalData(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* AI Plan Generator Bottom Sheet */}
+      <AnimatePresence>
+        {aiGeneratorOpen && (
+          <AiPlanGeneratorSheet
+            key="ai-plan-generator-sheet"
+            userProfile={userProfile}
+            onGenerate={(input) => void handleAiGenerateNewPlan(input)}
+            onClose={() => setAiGeneratorOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Single-Day Plan Editor Bottom Sheet */}
+      <AnimatePresence>
+        {editingPlan && editingDay && (
+          <PlanDayEditorSheet
+            key="plan-day-editor-sheet"
+            plan={editingPlan}
+            day={editingDay}
+            allExercises={exercises}
+            exerciseMap={exerciseMap}
+            onUpdateDay={(updatedDay) =>
+              void handleUpdatePlanDay(editingPlan.id, updatedDay)
+            }
+            onStartDayWorkout={(day) =>
+              void handleStartPlanDayWorkout(editingPlan, day)
+            }
+            onClose={() => setEditingDayTarget(null)}
           />
         )}
       </AnimatePresence>

@@ -474,14 +474,12 @@ export function HistoryPage({
       </div>
 
       {/* Content Area with Smooth Sub-Tab Transition */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={isLoading ? 'loading' : activeSubTab}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={PAGE_TRANSITION}
-        >
+      <motion.div
+        key={isLoading ? 'loading' : activeSubTab}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={PAGE_TRANSITION}
+      >
           {isLoading ? (
             <div className="p-10 rounded-xl bg-[#F4F6F8] text-center text-sm text-[#6B7684]">
               正在載入紀錄...
@@ -872,8 +870,7 @@ export function HistoryPage({
               })}
             </div>
           )}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
 
       {/* Screenshot Lightbox Bottom Sheet */}
       <AnimatePresence>

@@ -36,6 +36,9 @@ export interface ActiveWorkoutSession {
   config: PlannerConfig;
   items: PlannedExerciseItem[];
   completedAt?: number;
+  /** 若此訓練由某套週課表載入，記錄來源 planId 與 dayId 以便連動同步 */
+  sourcePlanId?: string;
+  sourceDayId?: string;
 }
 
 export interface GoalPrescription {

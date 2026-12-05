@@ -107,3 +107,70 @@ export interface WorkoutLog {
   /** 可選關聯的整體分析報告 ID */
   analysisReportId?: string;
 }
+
+export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced';
+
+export type MuscleFocusTag = '胸' | '背' | '腿' | '肩' | '手' | '核心';
+
+export interface UserProfile {
+  goal: 'hypertrophy' | 'strength' | 'fat_loss';
+  experienceLevel: ExperienceLevel;
+  daysPerWeek: number;
+  sessionDurationMin: number;
+  environment: 'full_gym' | 'dumbbell_only' | 'bodyweight';
+  heightCm: number;
+  weightKg: number;
+  skeletalMuscleKg?: number;
+  bodyFatPct?: number;
+  skipped?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface BodyMetricRecord {
+  /** ISO 日期字串 (YYYY-MM-DD)，作為主鍵支援同日覆蓋 */
+  date: string;
+  weightKg: number;
+  skeletalMuscleKg?: number;
+  bodyFatPct?: number;
+  updatedAt: number;
+}
+
+export interface PlanDayExercise {
+  id: string;
+  exerciseId: string;
+  targetSets: number;
+  targetRepsRange: string;
+  defaultReps: number;
+  restSeconds: number;
+}
+
+export interface WorkoutPlanDay {
+  id: string;
+  dayNumber: number;
+  title: string;
+  focusLabel: string;
+  splitFocus:
+    | 'ppl_push'
+    | 'ppl_pull'
+    | 'ppl_legs'
+    | 'upper'
+    | 'lower'
+    | 'full_body';
+  exercises: PlanDayExercise[];
+}
+
+export interface WorkoutPlan {
+  id: string;
+  name: string;
+  goal: 'hypertrophy' | 'strength' | 'fat_loss';
+  environment: 'full_gym' | 'dumbbell_only' | 'bodyweight';
+  experienceLevel: ExperienceLevel;
+  daysPerWeek: number;
+  sessionDurationMin: number;
+  focusMuscles?: MuscleFocusTag[];
+  avoidMuscles?: MuscleFocusTag[];
+  days: WorkoutPlanDay[];
+  createdAt: number;
+  updatedAt: number;
+}

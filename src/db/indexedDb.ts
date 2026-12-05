@@ -1,14 +1,16 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type {
+  BodyMetricRecord,
   Exercise,
   FormAnalysisReport,
   MovementArchetype,
   WorkoutLog,
+  WorkoutPlan,
   WorkoutSet,
 } from '../types/fitness';
 
 const DB_NAME = 'ironflow-ai-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 interface IronFlowDB extends DBSchema {
   exercises: {
@@ -30,6 +32,20 @@ interface IronFlowDB extends DBSchema {
     indexes: {
       'by-exerciseId': string;
       'by-createdAt': number;
+    };
+  };
+  workoutPlans: {
+    key: string;
+    value: WorkoutPlan;
+    indexes: {
+      'by-updatedAt': number;
+    };
+  };
+  body_metrics: {
+    key: string;
+    value: BodyMetricRecord;
+    indexes: {
+      'by-date': string;
     };
   };
 }
@@ -65,6 +81,27 @@ export function getDB(): Promise<IDBPDatabase<IronFlowDB>> {
           reportStore.createIndex('by-exerciseId', 'exerciseId');
           reportStore.createIndex('by-createdAt', 'createdAt');
         }
+
+        if (!db.objectStoreNames.contains('workoutPlans')) {
+          const planStore = db.createObjectStore('workoutPlans', {
+            keyPath: 'id',
+          });
+          planStore.createIndex('by-updatedAt', 'updatedAt');
+        }
+
+        if (!db.objectStoreNames.contains('body_metrics')) {
+          const metricStore = db.createObjectStore('body_metrics', {
+            keyPath: 'date',
+          });
+          metricStore.createIndex('by-date', 'date');
+        }
+      },
+      blocking(_currentVersion, _blockedVersion, event) {
+        (event.target as IDBDatabase | null)?.close();
+        dbPromise = null;
+      },
+      terminated() {
+        dbPromise = null;
       },
     });
   }
@@ -185,4 +222,46 @@ export async function getAnalysisReportsByExercise(
 export async function deleteAnalysisReport(id: string): Promise<void> {
   const db = await getDB();
   await db.delete('analysisReports', id);
+}
+
+// ==========================================
+// Workout Plans CRUD
+// ==========================================
+
+export async function saveWorkoutPlan(plan: WorkoutPlan): Promise<string> {
+  const db = await getDB();
+  return db.put('workoutPlans', plan);
+}
+
+export async function getAllWorkoutPlans(): Promise<WorkoutPlan[]> {
+  const db = await getDB();
+  const plans = await db.getAllFromIndex('workoutPlans', 'by-updatedAt');
+  return plans.reverse();
+}
+
+export async function deleteWorkoutPlan(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('workoutPlans', id);
+}
+
+// ==========================================
+// Body Metrics CRUD (Stage 2 Onboarding Sync & Stage 3 Analytics)
+// ==========================================
+
+export async function saveBodyMetric(
+  record: BodyMetricRecord,
+): Promise<string> {
+  const db = await getDB();
+  return db.put('body_metrics', record);
+}
+
+export async function getAllBodyMetrics(): Promise<BodyMetricRecord[]> {
+  const db = await getDB();
+  const records = await db.getAllFromIndex('body_metrics', 'by-date');
+  return records;
+}
+
+export async function deleteBodyMetric(date: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('body_metrics', date);
 }
