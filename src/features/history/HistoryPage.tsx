@@ -262,14 +262,9 @@ export function HistoryPage({
     <div className="space-y-5">
       {/* Header */}
       <div className="p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="text-xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
-            歷史紀錄
-          </h2>
-          <p className="text-sm text-[#6B7684] dark:text-[#9CA3AF]">
-            回顧過往的動作檢測報告、關鍵畫面截圖與訓練日誌
-          </p>
-        </div>
+        <h2 className="text-xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
+          歷史紀錄
+        </h2>
 
         <button
           type="button"

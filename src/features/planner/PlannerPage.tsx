@@ -869,16 +869,13 @@ export function PlannerPage({
 
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           <p className="text-xs font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
             {formatTodayHeader()}
           </p>
           <h2 className="text-xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
             今日課表
           </h2>
-          <p className="text-sm text-[#6B7684] dark:text-[#9CA3AF]">
-            管理多套週課表、自由編輯單日動作，或隨時呼叫 AI 客製化排課
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">

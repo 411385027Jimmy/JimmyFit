@@ -121,16 +121,9 @@ export function CloudAccountCard({
                 </p>
               </>
             ) : (
-              <>
-                <p className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6]">
-                  Google 帳號與跨裝置雲端同步
-                </p>
-                <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF]">
-                  {isConfigured
-                    ? '不登入仍可本機離線使用；登入後課表、訓練紀錄與體態數據自動跨裝置同步'
-                    : '尚未設定 Supabase 環境變數（目前為純本機離線儲存模式，功能不受影響）'}
-                </p>
-              </>
+              <p className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                Google 帳號雲端同步
+              </p>
             )}
           </div>
         </div>

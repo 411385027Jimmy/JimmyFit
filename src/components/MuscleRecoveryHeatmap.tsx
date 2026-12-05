@@ -73,14 +73,9 @@ export function MuscleRecoveryHeatmap({
     <div className="rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] p-4 sm:p-5 space-y-4">
       {/* Header & Legend */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
-            從已恢復的肌群開始訓練
-          </h3>
-          <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] mt-0.5">
-            依據過去 72 小時訓練紀錄自動估算，點擊任一部位查看或篩選動作
-          </p>
-        </div>
+        <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
+          從已恢復的肌群開始訓練
+        </h3>
 
         <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#4E5968] dark:text-[#9CA3AF]">
           <span className="inline-flex items-center gap-1.5">

@@ -235,19 +235,14 @@ export function ProfileBodyMetricsPage({
     <div className="space-y-5 pb-12">
       {/* Appearance Theme Switcher Bar (Auto / Light / Dark) */}
       <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-white dark:bg-[#22252E] flex items-center justify-center text-[#0066FF] dark:text-[#4096FF]">
-            <Palette className="w-4 h-4" />
-          </div>
-          <div>
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-white dark:bg-[#22252E] flex items-center justify-center text-[#0066FF] dark:text-[#4096FF]">
+              <Palette className="w-4 h-4" />
+            </div>
             <p className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6]">
               外觀主題
             </p>
-            <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF]">
-              支援跟隨系統自動切換，或手動指定亮色／暗色模式
-            </p>
           </div>
-        </div>
         <ThemeToggle layoutGroupId="profile-theme-toggle" />
       </div>
 

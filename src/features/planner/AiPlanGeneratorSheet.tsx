@@ -99,15 +99,10 @@ export function AiPlanGeneratorSheet({
       {/* Header */}
       <div className="px-5 py-4 border-b border-[#E5E8EB] dark:border-white/[0.08] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <ShibaMascot className="w-9 h-9 rounded-lg" alt="柴犬 AI 課表助理" />
-          <div>
-            <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
-              建立 AI 客製化課表
-            </h3>
-            <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF]">
-              將新增為獨立課表，不會覆蓋既有課表或歷史訓練紀錄
-            </p>
-          </div>
+          <ShibaMascot className="w-8 h-8 rounded-lg" alt="柴犬 AI 課表助理" />
+          <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
+            建立 AI 客製化課表
+          </h3>
         </div>
         <button
           type="button"

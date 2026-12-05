@@ -498,14 +498,9 @@ export function AnalyzerPage({
       {/* Top Header & Exercise Selector */}
       <div className="p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="text-xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
-              動作分析
-            </h2>
-            <p className="text-sm text-[#6B7684] dark:text-[#9CA3AF]">
-              上傳訓練影片，快速檢查動作軌跡與發力姿勢
-            </p>
-          </div>
+          <h2 className="text-xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
+            動作分析
+          </h2>
 
           {/* Primary Analysis CTA */}
           <div className="flex items-center gap-2.5 shrink-0">

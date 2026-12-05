@@ -225,9 +225,9 @@ export function MyPlansSection({
 
                 {/* Active Plan Days List */}
                 {isActive && (
-                  <div className="px-4 pb-4 pt-2 border-t border-[#E5E8EB] dark:border-white/[0.08] bg-white dark:bg-[#13151B] space-y-2.5">
+                  <div className="px-4 pb-4 pt-3 border-t border-[#E5E8EB] dark:border-white/[0.08] bg-white dark:bg-[#13151B] space-y-2.5">
                     {plan.physiologyNotes && plan.physiologyNotes.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
+                      <div className="flex flex-wrap gap-1.5">
                         {plan.physiologyNotes.map((note) => (
                           <span
                             key={note}
@@ -238,9 +238,6 @@ export function MyPlansSection({
                         ))}
                       </div>
                     )}
-                    <p className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
-                      點擊任一訓練日即可調整動作順序、組數、次數與休息時間
-                    </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                       {plan.days.map((day) => {
                         const previewNames = day.exercises
