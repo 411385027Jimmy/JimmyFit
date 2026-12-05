@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { Layout, type NavTab } from './components/Layout';
 import { EXERCISES } from './data/exercises';
 import { AnalyzerPage } from './features/analyzer/AnalyzerPage';
@@ -94,25 +95,27 @@ export function App() {
   };
 
   return (
-    <Layout activeTab={activeTab} onTabChange={handleTabChange}>
-      {activeTab === 'planner' && (
-        <PlannerPage onAnalyzeExercise={handleAnalyzeExercise} />
-      )}
-      {activeTab === 'analyzer' && (
-        <AnalyzerPage
-          initialExerciseId={analyzerTarget?.exerciseId}
-          initialArchetype={analyzerTarget?.archetype}
-          selectionRequestKey={analyzerTarget?.requestKey}
-          onViewHistory={() => handleTabChange('history')}
-        />
-      )}
-      {activeTab === 'history' && (
-        <HistoryPage
-          onAnalyzeExercise={handleAnalyzeExercise}
-          onNavigateTab={handleTabChange}
-        />
-      )}
-    </Layout>
+    <MotionConfig reducedMotion="user">
+      <Layout activeTab={activeTab} onTabChange={handleTabChange}>
+        {activeTab === 'planner' && (
+          <PlannerPage onAnalyzeExercise={handleAnalyzeExercise} />
+        )}
+        {activeTab === 'analyzer' && (
+          <AnalyzerPage
+            initialExerciseId={analyzerTarget?.exerciseId}
+            initialArchetype={analyzerTarget?.archetype}
+            selectionRequestKey={analyzerTarget?.requestKey}
+            onViewHistory={() => handleTabChange('history')}
+          />
+        )}
+        {activeTab === 'history' && (
+          <HistoryPage
+            onAnalyzeExercise={handleAnalyzeExercise}
+            onNavigateTab={handleTabChange}
+          />
+        )}
+      </Layout>
+    </MotionConfig>
   );
 }
 

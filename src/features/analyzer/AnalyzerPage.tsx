@@ -496,13 +496,13 @@ export function AnalyzerPage({
   return (
     <div className="space-y-5">
       {/* Top Header & Exercise Selector */}
-      <div className="p-5 rounded-2xl bg-[#161920] border border-white/10 space-y-5">
+      <div className="p-5 rounded-xl bg-[#F4F6F8] space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-xl font-bold text-white tracking-tight">
+            <h2 className="text-xl font-bold text-[#191F28] tracking-tight">
               動作分析
             </h2>
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-[#6B7684]">
               上傳訓練影片，快速檢查動作軌跡與發力姿勢
             </p>
           </div>
@@ -514,7 +514,7 @@ export function AnalyzerPage({
                 type="button"
                 disabled={!videoUrl}
                 onClick={handleStartAnalysis}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 disabled:opacity-40 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
                 開始分析
@@ -523,7 +523,7 @@ export function AnalyzerPage({
               <button
                 type="button"
                 onClick={handleCancelAnalysis}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer font-mono tabular-nums"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
                 停止分析 ({analysisProgress}%)
@@ -533,13 +533,15 @@ export function AnalyzerPage({
         </div>
 
         {/* Exercise & Movement Type Selector Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-4 border-t border-white/10">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-4 border-t border-[#E5E8EB]">
           <label className="space-y-1.5">
-            <span className="text-xs font-medium text-zinc-400">訓練動作</span>
+            <span className="text-xs font-semibold text-[#4E5968]">
+              訓練動作
+            </span>
             <select
               value={selectedExerciseId}
               onChange={(e) => handleExerciseChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500"
+              className="w-full px-3 py-2 rounded-lg bg-white border border-[#D1D6DB] text-sm font-medium text-[#191F28] focus:outline-none focus:border-[#0066FF]"
             >
               {exercises.map((ex) => (
                 <option key={ex.id} value={ex.id}>
@@ -550,13 +552,15 @@ export function AnalyzerPage({
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-xs font-medium text-zinc-400">動作類型</span>
+            <span className="text-xs font-semibold text-[#4E5968]">
+              動作類型
+            </span>
             <select
               value={archetype}
               onChange={(e) =>
                 setArchetype(e.target.value as MovementArchetype)
               }
-              className="w-full px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500"
+              className="w-full px-3 py-2 rounded-lg bg-white border border-[#D1D6DB] text-sm font-medium text-[#191F28] focus:outline-none focus:border-[#0066FF]"
             >
               {ARCHETYPE_OPTIONS.map((arch) => (
                 <option key={arch} value={arch}>
@@ -567,11 +571,11 @@ export function AnalyzerPage({
           </label>
 
           <div className="space-y-1.5">
-            <span className="text-xs font-medium text-zinc-400">
+            <span className="text-xs font-semibold text-[#4E5968]">
               建議拍攝視角
             </span>
-            <div className="h-[38px] px-3 rounded-xl bg-[#0F1115] border border-white/10 flex items-center gap-2 text-sm text-zinc-200">
-              <Camera className="w-4 h-4 text-zinc-400 shrink-0" />
+            <div className="h-[38px] px-3 rounded-lg bg-white flex items-center gap-2 text-sm font-medium text-[#333D4B]">
+              <Camera className="w-4 h-4 text-[#0066FF] shrink-0" />
               <span className="truncate">
                 {selectedExercise?.recommendedCameraAngle ?? '側面 90°'}
               </span>
@@ -580,7 +584,7 @@ export function AnalyzerPage({
         </div>
 
         {analysisError && (
-          <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300">
+          <div className="px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-700">
             {analysisError}
           </div>
         )}

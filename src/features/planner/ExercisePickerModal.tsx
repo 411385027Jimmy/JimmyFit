@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Dumbbell, RefreshCw, Search, X } from 'lucide-react';
+import { BottomSheetFrame } from '../../components/BottomSheet';
 import type { Exercise } from '../../types/fitness';
 
 interface ExercisePickerModalProps {
@@ -115,136 +116,129 @@ export function ExercisePickerModal({
   }, [exercises, excludedIds, muscleFilter, equipmentFilter, query]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={mode === 'add' ? '新增訓練動作' : '同肌群智慧替換'}
-      onClick={onClose}
+    <BottomSheetFrame
+      onClose={onClose}
+      ariaLabel={mode === 'add' ? '新增訓練動作' : '同肌群智慧替換'}
+      maxWidthClass="sm:max-w-xl"
     >
-      <div
-        className="w-full sm:max-w-xl max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#161920] border border-white/10 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-          <div className="min-w-0 pr-2">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              {mode === 'replace' && (
-                <RefreshCw className="w-4 h-4 text-emerald-400 shrink-0" />
-              )}
-              {mode === 'add' ? '新增動作至今日課表' : '同肌群智慧替換'}
-            </h3>
-            <p className="text-xs text-zinc-400 truncate mt-0.5">
-              {mode === 'replace' && currentExercise
-                ? `已自動篩選「${defaultMuscle}」同肌群動作，替換後將保留原定組數`
-                : `共 ${exercises.length} 項動作，支援依肌群與器材快速篩選`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="關閉動作選擇視窗"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+      {/* Header */}
+      <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E8EB]">
+        <div className="min-w-0 pr-2">
+          <h3 className="text-base font-bold text-[#191F28] flex items-center gap-2">
+            {mode === 'replace' && (
+              <RefreshCw className="w-4 h-4 text-[#0066FF] shrink-0" />
+            )}
+            {mode === 'add' ? '新增動作至今日課表' : '同肌群智慧替換'}
+          </h3>
+          <p className="text-xs text-[#6B7684] truncate mt-0.5">
+            {mode === 'replace' && currentExercise
+              ? `已自動篩選「${defaultMuscle}」同肌群動作，替換後將保留原定組數`
+              : `共 ${exercises.length} 項動作，支援依肌群與器材快速篩選`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="關閉動作選擇視窗"
+          className="p-1.5 rounded-lg text-[#6B7684] hover:text-[#191F28] hover:bg-[#F4F6F8] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Search & Filters */}
+      <div className="p-4 space-y-3 border-b border-[#E5E8EB] bg-[#F4F6F8]">
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#8B95A1] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜尋動作名稱、肌群或器材..."
+            className="w-full pl-9 pr-3 py-2 rounded-lg bg-white border border-[#D1D6DB] text-sm text-[#191F28] placeholder-[#8B95A1] focus:outline-none focus:border-[#0066FF]"
+          />
         </div>
 
-        {/* Search & Filters */}
-        <div className="p-4 space-y-3 border-b border-white/10 bg-[#0F1115]">
-          <div className="relative">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜尋動作名稱、肌群或器材..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#161920] border border-white/10 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          {/* Muscle Group Pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {MUSCLE_FILTERS.map((filter) => (
-              <button
-                key={filter}
-                type="button"
-                onClick={() => setMuscleFilter(filter)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                  muscleFilter === filter
-                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
-                    : 'bg-[#161920] text-zinc-400 border border-white/10 hover:text-zinc-200'
-                }`}
-              >
-                {filter}
-              </button>
-            ))}
-          </div>
-
-          {/* Equipment Pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {EQUIPMENT_FILTERS.map((eq) => (
-              <button
-                key={eq}
-                type="button"
-                onClick={() => setEquipmentFilter(eq)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
-                  equipmentFilter === eq
-                    ? 'bg-white/[0.12] text-white border border-white/25'
-                    : 'bg-transparent text-zinc-400 border border-white/10 hover:text-zinc-200'
-                }`}
-              >
-                {eq}
-              </button>
-            ))}
-          </div>
+        {/* Muscle Group Chips */}
+        <div className="flex flex-wrap gap-1.5">
+          {MUSCLE_FILTERS.map((filter) => (
+            <button
+              key={filter}
+              type="button"
+              onClick={() => setMuscleFilter(filter)}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer border ${
+                muscleFilter === filter
+                  ? 'bg-[#191F28] text-white border-[#191F28]'
+                  : 'bg-white text-[#4E5968] border-[#E5E8EB] hover:text-[#191F28]'
+              }`}
+            >
+              {filter}
+            </button>
+          ))}
         </div>
 
-        {/* Exercise List */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-2">
-          {filtered.length === 0 ? (
-            <p className="text-center text-sm text-zinc-500 py-8">
-              找不到符合條件的動作，請嘗試切換器材或肌群篩選
-            </p>
-          ) : (
-            filtered.map((ex) => (
-              <button
-                key={ex.id}
-                type="button"
-                onClick={() => onSelect(ex)}
-                className="w-full text-left p-2.5 rounded-xl bg-[#0F1115] hover:bg-white/[0.04] border border-white/10 hover:border-emerald-500/40 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {ex.demoImages?.[0] ? (
-                    <img
-                      src={ex.demoImages[0]}
-                      alt={ex.name}
-                      loading="lazy"
-                      className="w-11 h-11 rounded-lg object-cover bg-black border border-white/10 shrink-0"
-                    />
-                  ) : (
-                    <div className="w-11 h-11 rounded-lg bg-[#161920] border border-white/10 flex items-center justify-center text-emerald-400 shrink-0">
-                      <Dumbbell className="w-4 h-4" />
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white truncate">
-                      {ex.name}
-                    </p>
-                    <p className="text-xs text-zinc-400 truncate mt-0.5">
-                      {ex.muscleGroup} · {ex.equipment}
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-200 border border-white/10 shrink-0">
-                  {mode === 'replace' ? '替換' : '加入'}
-                </span>
-              </button>
-            ))
-          )}
+        {/* Equipment Chips */}
+        <div className="flex flex-wrap gap-1.5">
+          {EQUIPMENT_FILTERS.map((eq) => (
+            <button
+              key={eq}
+              type="button"
+              onClick={() => setEquipmentFilter(eq)}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer border ${
+                equipmentFilter === eq
+                  ? 'bg-[#EFF6FF] text-[#0066FF] border-[#BFDBFE]'
+                  : 'bg-transparent text-[#6B7684] border-[#E5E8EB] hover:text-[#191F28]'
+              }`}
+            >
+              {eq}
+            </button>
+          ))}
         </div>
       </div>
-    </div>
+
+      {/* Exercise List */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-white">
+        {filtered.length === 0 ? (
+          <p className="text-center text-sm text-[#6B7684] py-8">
+            找不到符合條件的動作，請嘗試切換器材或肌群篩選
+          </p>
+        ) : (
+          filtered.map((ex) => (
+            <button
+              key={ex.id}
+              type="button"
+              onClick={() => onSelect(ex)}
+              className="w-full text-left p-2.5 rounded-xl bg-[#F4F6F8] hover:bg-[#EFF6FF] transition-[transform,background-color] duration-150 active:scale-[0.97] flex items-center justify-between gap-3 cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                {ex.demoImages?.[0] ? (
+                  <img
+                    src={ex.demoImages[0]}
+                    alt={ex.name}
+                    loading="lazy"
+                    className="w-11 h-11 rounded-lg object-cover bg-white shrink-0"
+                  />
+                ) : (
+                  <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center text-[#0066FF] shrink-0">
+                    <Dumbbell className="w-4 h-4" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#191F28] truncate">
+                    {ex.name}
+                  </p>
+                  <p className="text-xs text-[#6B7684] truncate mt-0.5">
+                    {ex.muscleGroup} · {ex.equipment}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white text-[#0066FF] shrink-0">
+                {mode === 'replace' ? '替換' : '加入'}
+              </span>
+            </button>
+          ))
+        )}
+      </div>
+    </BottomSheetFrame>
   );
 }

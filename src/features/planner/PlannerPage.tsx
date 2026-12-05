@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   Save,
 } from 'lucide-react';
 import { MuscleRecoveryHeatmap } from '../../components/MuscleRecoveryHeatmap';
+import { PAGE_TRANSITION } from '../../lib/motion';
 import { EXERCISES } from '../../data/exercises';
 import {
   getAllExercises,
@@ -550,14 +552,14 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
   }, [session]);
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-5 pb-20">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-2xl bg-[#161920] border border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-xl bg-[#F4F6F8]">
         <div className="space-y-1">
-          <h2 className="text-xl font-bold text-white tracking-tight">
+          <h2 className="text-xl font-bold text-[#191F28] tracking-tight">
             今日課表
           </h2>
-          <p className="text-sm text-zinc-400">
+          <p className="text-sm text-[#6B7684]">
             依據目標與器材編排個人化訓練，紀錄組數重量與組間休息
           </p>
         </div>
@@ -566,23 +568,27 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
           <button
             type="button"
             onClick={() => setShowRecoveryMap((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer border ${
               showRecoveryMap
-                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                : 'bg-[#0F1115] hover:bg-white/[0.06] text-zinc-200 border-white/10'
+                ? 'bg-[#EFF6FF] text-[#0066FF] border-[#BFDBFE]'
+                : 'bg-white hover:bg-[#EDF1F7] text-[#333D4B] border-transparent'
             }`}
           >
-            <Activity className="w-3.5 h-3.5 text-emerald-400" />
+            <Activity className="w-3.5 h-3.5 text-[#16A34A]" />
             {showRecoveryMap ? '收合肌群熱圖' : '肌群恢復熱圖'}
           </button>
-          <span className="text-xs text-zinc-400 bg-[#0F1115] border border-white/10 px-3 py-2 rounded-xl">
-            動作庫 {exercises.length} 項
+          <span className="text-xs font-medium text-[#4E5968] bg-white px-3 py-2 rounded-lg">
+            動作庫{' '}
+            <span className="font-mono tabular-nums font-bold text-[#191F28]">
+              {exercises.length}
+            </span>{' '}
+            項
           </span>
           {session && (
             <button
               type="button"
               onClick={() => setShowWizard((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-[#0F1115] hover:bg-white/[0.06] text-zinc-200 border border-white/10 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-[#EDF1F7] text-[#333D4B] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               {showWizard ? '收合設定' : '重新排課'}
@@ -592,91 +598,137 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
       </div>
 
       {/* Collapsible Muscle Recovery Heatmap */}
-      {showRecoveryMap && (
-        <MuscleRecoveryHeatmap
-          recoveryMap={recoveryMap}
-          compact
-          onSelectMuscleFilter={(filterKey) => {
-            if (!session) {
-              setShowWizard(true);
-              showToast('請先生成今日課表，再從熱圖加入指定部位動作');
-              return;
-            }
-            setPickerState({
-              open: true,
-              mode: 'add',
-              initialMuscle: filterKey,
-            });
-          }}
-        />
-      )}
+      <AnimatePresence initial={false}>
+        {showRecoveryMap && (
+          <motion.div
+            key="recovery-map"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={PAGE_TRANSITION}
+          >
+            <MuscleRecoveryHeatmap
+              recoveryMap={recoveryMap}
+              compact
+              onSelectMuscleFilter={(filterKey) => {
+                if (!session) {
+                  setShowWizard(true);
+                  showToast('請先生成今日課表，再從熱圖加入指定部位動作');
+                  return;
+                }
+                setPickerState({
+                  open: true,
+                  mode: 'add',
+                  initialMuscle: filterKey,
+                });
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Status Toast */}
-      {statusNotice && (
-        <div className="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs sm:text-sm flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{statusNotice}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {statusNotice && (
+          <motion.div
+            key="status-toast"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={PAGE_TRANSITION}
+            className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-medium flex items-center gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{statusNotice}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Setup Wizard */}
-      {showWizard && (
-        <PlannerWizard
-          config={config}
-          onChange={setConfig}
-          onGenerate={() => void handleGenerateWorkout()}
-        />
-      )}
+      <AnimatePresence initial={false}>
+        {showWizard && (
+          <motion.div
+            key="planner-wizard"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={PAGE_TRANSITION}
+          >
+            <PlannerWizard
+              config={config}
+              onChange={setConfig}
+              onGenerate={() => void handleGenerateWorkout()}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Active Workout Player */}
       {session ? (
         <section className="space-y-4">
-          {/* Workout Summary Bar */}
-          <div className="p-4 rounded-2xl bg-[#161920] border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-white">
-                  {session.title}
-                </h3>
-                {session.completedAt && (
-                  <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
-                    已完成
-                  </span>
-                )}
+          {/* Workout Summary Bar (Asymmetric Progress + Inline Telemetry) */}
+          <div className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-[#191F28]">
+                    {session.title}
+                  </h3>
+                  {session.completedAt && (
+                    <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      已完成
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#6B7684]">
+                  <span className="font-mono tabular-nums">{session.date}</span>{' '}
+                  · {GOAL_PRESCRIPTIONS[session.config.goal].label} ·{' '}
+                  {ENVIRONMENT_LABELS[session.config.environment]}
+                </p>
               </div>
-              <p className="text-xs text-zinc-400">
-                {session.date} · {GOAL_PRESCRIPTIONS[session.config.goal].label} ·{' '}
-                {ENVIRONMENT_LABELS[session.config.environment]}
-              </p>
+
+              <div className="flex items-center divide-x divide-[#E5E8EB] bg-white rounded-lg px-1 py-2 self-start sm:self-center">
+                <div className="px-3">
+                  <div className="text-[11px] text-[#6B7684]">累積容量</div>
+                  <div className="text-sm font-mono tabular-nums font-bold text-[#191F28]">
+                    {stats.totalVolumeKg.toLocaleString()}{' '}
+                    <span className="text-xs font-normal text-[#6B7684]">kg</span>
+                  </div>
+                </div>
+                <div className="px-3">
+                  <div className="text-[11px] text-[#6B7684]">動作數量</div>
+                  <div className="text-sm font-mono tabular-nums font-bold text-[#191F28]">
+                    {session.items.length}{' '}
+                    <span className="text-xs font-normal text-[#6B7684]">項</span>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 sm:gap-4">
-              <div className="px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-center">
-                <div className="text-[11px] text-zinc-400">組數進度</div>
-                <div className="text-sm sm:text-base font-mono font-bold text-emerald-400">
-                  {stats.completedSets}/{stats.totalSets}
-                </div>
+            {/* Primary Set Progress Bar */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[#4E5968]">今日組數進度</span>
+                <span className="font-mono tabular-nums font-bold text-[#0066FF]">
+                  {stats.completedSets} / {stats.totalSets} 組
+                </span>
               </div>
-              <div className="px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-center">
-                <div className="text-[11px] text-zinc-400">累積容量</div>
-                <div className="text-sm sm:text-base font-mono font-bold text-white">
-                  {stats.totalVolumeKg.toLocaleString()} kg
-                </div>
-              </div>
-              <div className="px-3 py-2 rounded-xl bg-[#0F1115] border border-white/10 text-center">
-                <div className="text-[11px] text-zinc-400">動作數量</div>
-                <div className="text-sm sm:text-base font-mono font-bold text-white">
-                  {session.items.length}
-                </div>
+              <div className="h-2 rounded-full bg-[#E5E8EB] overflow-hidden">
+                <div
+                  className="h-full bg-[#0066FF] rounded-full transition-all duration-300"
+                  style={{
+                    width: `${stats.totalSets > 0 ? Math.round((stats.completedSets / stats.totalSets) * 100) : 0}%`,
+                  }}
+                />
               </div>
             </div>
           </div>
 
           {/* Exercise Cards */}
           {session.items.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[#161920] border border-dashed border-white/10 text-center space-y-3">
-              <Dumbbell className="w-7 h-7 text-zinc-500 mx-auto" />
-              <p className="text-sm text-zinc-400">
+            <div className="p-8 rounded-xl bg-[#F4F6F8] border border-dashed border-[#D1D6DB] text-center space-y-3">
+              <Dumbbell className="w-7 h-7 text-[#8B95A1] mx-auto" />
+              <p className="text-sm text-[#6B7684]">
                 目前課表沒有動作，請點擊下方按鈕新增或重新排課。
               </p>
             </div>
@@ -721,12 +773,12 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
             </div>
           )}
 
-          {/* Bottom Controls: Add Exercise & Finish Workout */}
+          {/* Bottom Controls: Gymwork Dual CTA (Dark Charcoal + Electric Blue) */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
             <button
               type="button"
               onClick={() => setPickerState({ open: true, mode: 'add' })}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium bg-[#161920] hover:bg-white/[0.06] text-zinc-200 border border-white/10 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-[#333D4B] hover:bg-[#191F28] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               新增動作
@@ -736,7 +788,7 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
               type="button"
               disabled={isSaving || session.items.length === 0}
               onClick={() => void handleFinishWorkout()}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 disabled:opacity-50 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white disabled:opacity-50 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               <Save className="w-4 h-4" />
               {isSaving ? '儲存中...' : '完成訓練並儲存'}
@@ -745,14 +797,14 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
         </section>
       ) : (
         !showWizard && (
-          <div className="p-8 rounded-2xl bg-[#161920] border border-dashed border-white/10 text-center space-y-3">
-            <p className="text-sm text-zinc-300">
+          <div className="p-8 rounded-xl bg-[#F4F6F8] border border-dashed border-[#D1D6DB] text-center space-y-3">
+            <p className="text-sm text-[#4E5968]">
               尚未建立今日課表，點擊下方按鈕開始排課。
             </p>
             <button
               type="button"
               onClick={() => setShowWizard(true)}
-              className="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               設定今日課表
             </button>
@@ -761,55 +813,67 @@ export function PlannerPage({ onAnalyzeExercise }: PlannerPageProps) {
       )}
 
       {/* Floating Rest Timer */}
-      {restTimer && (
-        <RestTimerFloating
-          remainingSeconds={restTimer.remainingSeconds}
-          totalSeconds={restTimer.totalSeconds}
-          exerciseName={restTimer.exerciseName}
-          onAdjust={handleTimerAdjust}
-          onSkip={() => setRestTimer(null)}
-          onTick={handleTimerTick}
-        />
-      )}
+      <AnimatePresence>
+        {restTimer && (
+          <RestTimerFloating
+            key="rest-timer-floating"
+            remainingSeconds={restTimer.remainingSeconds}
+            totalSeconds={restTimer.totalSeconds}
+            exerciseName={restTimer.exerciseName}
+            onAdjust={handleTimerAdjust}
+            onSkip={() => setRestTimer(null)}
+            onTick={handleTimerTick}
+          />
+        )}
+      </AnimatePresence>
 
-      {/* Add / Replace Exercise Modal */}
-      {pickerState.open && session && (
-        <ExercisePickerModal
-          mode={pickerState.mode}
-          exercises={exercises}
-          excludedIds={session.items.map((i) => i.exercise.id)}
-          currentExercise={
-            pickerState.mode === 'replace'
-              ? session.items[pickerState.targetIndex]?.exercise
-              : undefined
-          }
-          initialMuscleFilter={
-            pickerState.mode === 'add' ? pickerState.initialMuscle : undefined
-          }
-          onSelect={handleSelectPickerExercise}
-          onClose={() => setPickerState({ open: false })}
-        />
-      )}
+      {/* Add / Replace Exercise Bottom Sheet */}
+      <AnimatePresence>
+        {pickerState.open && session && (
+          <ExercisePickerModal
+            key="exercise-picker-sheet"
+            mode={pickerState.mode}
+            exercises={exercises}
+            excludedIds={session.items.map((i) => i.exercise.id)}
+            currentExercise={
+              pickerState.mode === 'replace'
+                ? session.items[pickerState.targetIndex]?.exercise
+                : undefined
+            }
+            initialMuscleFilter={
+              pickerState.mode === 'add' ? pickerState.initialMuscle : undefined
+            }
+            onSelect={handleSelectPickerExercise}
+            onClose={() => setPickerState({ open: false })}
+          />
+        )}
+      </AnimatePresence>
 
-      {/* Barbell Plate Calculator Modal */}
-      {plateCalcTarget && (
-        <PlateCalculatorModal
-          initialWeightKg={plateCalcTarget.initialWeightKg}
-          exerciseName={plateCalcTarget.exerciseName}
-          onApplyWeight={(kg) =>
-            handleApplyPlateWeight(plateCalcTarget.exerciseIndex, kg)
-          }
-          onClose={() => setPlateCalcTarget(null)}
-        />
-      )}
+      {/* Barbell Plate Calculator Bottom Sheet */}
+      <AnimatePresence>
+        {plateCalcTarget && (
+          <PlateCalculatorModal
+            key="plate-calc-sheet"
+            initialWeightKg={plateCalcTarget.initialWeightKg}
+            exerciseName={plateCalcTarget.exerciseName}
+            onApplyWeight={(kg) =>
+              handleApplyPlateWeight(plateCalcTarget.exerciseIndex, kg)
+            }
+            onClose={() => setPlateCalcTarget(null)}
+          />
+        )}
+      </AnimatePresence>
 
-      {/* Workout Completion Summary Share Card Modal */}
-      {summaryModalData && (
-        <WorkoutSummaryModal
-          summary={summaryModalData}
-          onClose={() => setSummaryModalData(null)}
-        />
-      )}
+      {/* Workout Completion Summary Share Card Bottom Sheet */}
+      <AnimatePresence>
+        {summaryModalData && (
+          <WorkoutSummaryModal
+            key="workout-summary-sheet"
+            summary={summaryModalData}
+            onClose={() => setSummaryModalData(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

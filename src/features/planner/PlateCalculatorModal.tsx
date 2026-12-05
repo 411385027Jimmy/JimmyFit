@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Calculator, X } from 'lucide-react';
+import { BottomSheetFrame } from '../../components/BottomSheet';
 
 interface PlateCalculatorModalProps {
   initialWeightKg: number;
@@ -67,172 +68,171 @@ export function PlateCalculatorModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="槓片配重計算機"
-      onClick={onClose}
+    <BottomSheetFrame
+      onClose={onClose}
+      ariaLabel="槓片配重計算機"
+      maxWidthClass="sm:max-w-lg"
     >
-      <div
-        className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[#161920] border border-white/10 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-          <div className="min-w-0 pr-2">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Calculator className="w-4 h-4 text-emerald-400" />
-              槓片配重計算機
-            </h3>
-            <p className="text-xs text-zinc-400 truncate mt-0.5">
-              {exerciseName} · 標準奧林匹克槓鈴 {BAR_WEIGHT_KG}kg
-            </p>
+      {/* Header */}
+      <div className="px-5 py-4 border-b border-[#E5E8EB] flex items-center justify-between">
+        <div className="min-w-0 pr-2">
+          <h3 className="text-base font-bold text-[#191F28] flex items-center gap-2">
+            <Calculator className="w-4 h-4 text-[#0066FF]" />
+            槓片配重計算機
+          </h3>
+          <p className="text-xs text-[#6B7684] truncate mt-0.5">
+            {exerciseName} · 標準奧林匹克槓鈴{' '}
+            <span className="font-mono tabular-nums">{BAR_WEIGHT_KG}kg</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="關閉槓片計算機"
+          className="p-1.5 rounded-lg text-[#6B7684] hover:text-[#191F28] hover:bg-[#F4F6F8] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div className="p-5 space-y-5 overflow-y-auto">
+        {/* Target Weight Input */}
+        <div className="space-y-2.5">
+          <label className="text-xs font-medium text-[#4E5968] block">
+            目標總重量 (含 20kg 空槓)
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={20}
+              step={2.5}
+              value={targetWeight}
+              onChange={(e) =>
+                setTargetWeight(Math.max(20, Number(e.target.value) || 20))
+              }
+              className="flex-1 px-3.5 py-2.5 rounded-lg bg-[#F4F6F8] border border-[#D1D6DB] text-xl font-mono tabular-nums font-bold text-[#191F28] focus:outline-none focus:border-[#0066FF] focus:bg-white"
+            />
+            <span className="text-sm font-mono tabular-nums font-semibold text-[#6B7684]">
+              kg
+            </span>
           </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[-10, -5, -2.5, +2.5, +5, +10].map((delta) => (
+              <button
+                key={delta}
+                type="button"
+                onClick={() => adjustWeight(delta)}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-mono tabular-nums font-semibold bg-[#F4F6F8] hover:bg-[#EBF0F5] text-[#333D4B] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+              >
+                {delta > 0 ? `+${delta}` : delta}kg
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Visual Barbell Sleeve Preview (One Side) */}
+        <div className="p-4 rounded-xl bg-[#F4F6F8] space-y-3">
+          <div className="flex items-center justify-between text-xs text-[#6B7684]">
+            <span className="font-medium">單邊掛片示意</span>
+            <span className="font-mono tabular-nums font-bold text-[#0066FF]">
+              單邊 {calculation.loadedPerSide}kg（總重 {calculation.actualTotal}kg）
+            </span>
+          </div>
+
+          <div className="h-28 flex items-center justify-center overflow-x-auto px-2">
+            <div className="flex items-center">
+              {/* Bar shaft */}
+              <div className="w-10 h-3 bg-slate-400 rounded-l" />
+              {/* Collar */}
+              <div className="w-3 h-7 bg-slate-500 rounded-sm mr-0.5" />
+              {/* Plates */}
+              {calculation.visualPlates.length === 0 ? (
+                <div className="px-3 py-1.5 text-xs text-[#6B7684] font-mono tabular-nums">
+                  空槓 20kg（免掛片）
+                </div>
+              ) : (
+                <div className="flex items-center gap-1">
+                  {calculation.visualPlates.map((plate, i) => (
+                    <div
+                      key={`${plate.kg}-${i}`}
+                      style={{
+                        backgroundColor: plate.color,
+                        color: plate.textColor,
+                        height: `${plate.heightPx}px`,
+                        width: `${plate.widthPx}px`,
+                      }}
+                      className="rounded-sm flex items-center justify-center text-[10px] font-mono tabular-nums font-bold shadow-xs border border-black/10 shrink-0"
+                      title={`${plate.kg}kg`}
+                    >
+                      <span className="-rotate-90 whitespace-nowrap">
+                        {plate.kg}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {/* Sleeve end */}
+              <div className="w-10 h-4 bg-slate-300 rounded-r ml-0.5" />
+            </div>
+          </div>
+
+          {/* Text Breakdown */}
+          <div className="pt-2 border-t border-[#E5E8EB] flex flex-wrap items-center gap-2">
+            {calculation.perSideCounts.length === 0 ? (
+              <span className="text-xs text-[#6B7684]">
+                單邊不需額外掛片（標準空槓 20kg）
+              </span>
+            ) : (
+              calculation.perSideCounts.map(({ spec, count }) => (
+                <span
+                  key={spec.kg}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold bg-white text-[#191F28]"
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full border border-black/10"
+                    style={{ backgroundColor: spec.color }}
+                  />
+                  {spec.kg}kg × {count} 片
+                </span>
+              ))
+            )}
+          </div>
+
+          {calculation.remainderTotal > 0 && (
+            <p className="text-[11px] text-amber-700 font-medium">
+              註：最小槓片為單邊 1.25kg（雙邊 2.5kg），已自動對齊至最接近的{' '}
+              <span className="font-mono tabular-nums">
+                {calculation.actualTotal}kg
+              </span>
+              。
+            </p>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            aria-label="關閉槓片計算機"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+            className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#F4F6F8] text-[#4E5968] hover:bg-[#EBF0F5] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            關閉
           </button>
-        </div>
-
-        <div className="p-5 space-y-5">
-          {/* Target Weight Input */}
-          <div className="space-y-2.5">
-            <label className="text-xs text-zinc-400 block">
-              目標總重量 (含 20kg 空槓)
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min={20}
-                step={2.5}
-                value={targetWeight}
-                onChange={(e) =>
-                  setTargetWeight(Math.max(20, Number(e.target.value) || 20))
-                }
-                className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0F1115] border border-white/10 text-xl font-mono font-bold text-white focus:outline-none focus:border-emerald-500"
-              />
-              <span className="text-sm font-mono text-zinc-400">kg</span>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {[-10, -5, -2.5, +2.5, +5, +10].map((delta) => (
-                <button
-                  key={delta}
-                  type="button"
-                  onClick={() => adjustWeight(delta)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-mono bg-[#0F1115] hover:bg-white/[0.08] text-zinc-200 border border-white/10 cursor-pointer"
-                >
-                  {delta > 0 ? `+${delta}` : delta}kg
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Visual Barbell Sleeve Preview (One Side) */}
-          <div className="p-4 rounded-xl bg-[#0F1115] border border-white/10 space-y-3">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span>單邊掛片示意</span>
-              <span className="font-mono text-emerald-400">
-                單邊 {calculation.loadedPerSide}kg（總重 {calculation.actualTotal}kg）
-              </span>
-            </div>
-
-            <div className="h-28 flex items-center justify-center overflow-x-auto px-2">
-              <div className="flex items-center">
-                {/* Bar shaft */}
-                <div className="w-10 h-3 bg-zinc-500 rounded-l" />
-                {/* Collar */}
-                <div className="w-3 h-7 bg-zinc-400 rounded-sm mr-0.5" />
-                {/* Plates */}
-                {calculation.visualPlates.length === 0 ? (
-                  <div className="px-3 py-1.5 text-xs text-zinc-500 font-mono">
-                    空槓 20kg（免掛片）
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-1">
-                    {calculation.visualPlates.map((plate, i) => (
-                      <div
-                        key={`${plate.kg}-${i}`}
-                        style={{
-                          backgroundColor: plate.color,
-                          color: plate.textColor,
-                          height: `${plate.heightPx}px`,
-                          width: `${plate.widthPx}px`,
-                        }}
-                        className="rounded-sm flex items-center justify-center text-[10px] font-mono font-bold shadow-sm shrink-0"
-                        title={`${plate.kg}kg`}
-                      >
-                        <span className="-rotate-90 whitespace-nowrap">
-                          {plate.kg}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {/* Sleeve end */}
-                <div className="w-10 h-4 bg-zinc-600 rounded-r ml-0.5" />
-              </div>
-            </div>
-
-            {/* Text Breakdown */}
-            <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
-              {calculation.perSideCounts.length === 0 ? (
-                <span className="text-xs text-zinc-400">
-                  單邊不需額外掛片（標準空槓 20kg）
-                </span>
-              ) : (
-                calculation.perSideCounts.map(({ spec, count }) => (
-                  <span
-                    key={spec.kg}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-[#161920] border border-white/10 text-zinc-100"
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: spec.color }}
-                    />
-                    {spec.kg}kg × {count} 片
-                  </span>
-                ))
-              )}
-            </div>
-
-            {calculation.remainderTotal > 0 && (
-              <p className="text-[11px] text-amber-300">
-                註：最小槓片為單邊 1.25kg（雙邊 2.5kg），已自動對齊至最接近的{' '}
-                {calculation.actualTotal}kg。
-              </p>
-            )}
-          </div>
-
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-2">
+          {onApplyWeight && (
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-medium bg-[#0F1115] text-zinc-300 border border-white/10 hover:bg-white/[0.06] cursor-pointer"
+              onClick={() => {
+                onApplyWeight(calculation.actualTotal);
+                onClose();
+              }}
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white font-mono tabular-nums transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
-              關閉
+              套用 {calculation.actualTotal}kg 至本動作
             </button>
-            {onApplyWeight && (
-              <button
-                type="button"
-                onClick={() => {
-                  onApplyWeight(calculation.actualTotal);
-                  onClose();
-                }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 cursor-pointer"
-              >
-                套用 {calculation.actualTotal}kg 至本動作
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </div>
-    </div>
+    </BottomSheetFrame>
   );
 }

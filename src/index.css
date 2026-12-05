@@ -1,19 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --color-iron-bg: #0f1115;
-  --color-iron-surface: #161920;
-  --color-iron-card: #1b1f28;
-  --color-iron-border: rgba(255, 255, 255, 0.1);
-  --color-brand-emerald: #10b981;
+  --color-iron-bg: #ffffff;
+  --color-iron-surface: #ffffff;
+  --color-iron-card: #f4f6f8;
+  --color-iron-border: #e5e8eb;
+  --color-brand-blue: #0066ff;
+  --color-brand-emerald: #16a34a;
 }
 
 @layer base {
   html,
   body {
-    background-color: #0f1115;
-    color: #f4f4f5;
+    background-color: #ffffff;
+    color: #191f28;
     font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  [role="button"] {
+    touch-action: manipulation;
   }
 
   ::-webkit-scrollbar {
@@ -21,13 +28,13 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #0f1115;
+    background: #f4f6f8;
   }
   ::-webkit-scrollbar-thumb {
-    background: #27272a;
+    background: #d1d6db;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3f3f46;
+    background: #9ca3af;
   }
 }

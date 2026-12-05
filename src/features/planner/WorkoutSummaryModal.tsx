@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Award, Check, Copy, Download, Trophy, X } from 'lucide-react';
+import { BottomSheetFrame } from '../../components/BottomSheet';
 import type {
   BrokenPRItem,
   StrengthRankSummary,
@@ -205,170 +206,161 @@ export function WorkoutSummaryModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="完訓結算分享卡"
-      onClick={onClose}
+    <BottomSheetFrame
+      onClose={onClose}
+      ariaLabel="完訓結算分享卡"
+      maxWidthClass="sm:max-w-lg"
     >
-      <div
-        className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[#161920] border border-white/10 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Bar */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-emerald-400" />
-            <h3 className="text-base font-bold text-white">完訓結算報告</h3>
+      {/* Top Bar */}
+      <div className="px-5 py-4 border-b border-[#E5E8EB] flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Trophy className="w-4 h-4 text-[#0066FF]" />
+          <h3 className="text-base font-bold text-[#191F28]">完訓結算報告</h3>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="關閉結算視窗"
+          className="p-1.5 rounded-lg text-[#6B7684] hover:text-[#191F28] hover:bg-[#F4F6F8] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Visual Summary Dashboard Card */}
+      <div className="p-5 space-y-5 overflow-y-auto">
+        <div>
+          <p className="text-xs font-mono tabular-nums font-semibold text-[#0066FF]">
+            {summary.date}
+          </p>
+          <h4 className="text-xl font-bold text-[#191F28] mt-0.5">
+            {summary.title}
+          </h4>
+        </div>
+
+        {/* Asymmetric Telemetry Summary */}
+        <div className="p-4 rounded-xl bg-[#F4F6F8] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium text-[#6B7684]">本次總訓練容量</p>
+            <p className="text-2xl font-bold font-mono tabular-nums text-[#0066FF] mt-0.5">
+              {summary.totalVolumeKg.toLocaleString()}
+              <span className="text-sm font-normal text-[#6B7684] ml-1">
+                kg
+              </span>
+            </p>
           </div>
+          <div className="flex items-center divide-x divide-[#D1D6DB]">
+            <div className="pr-4">
+              <p className="text-[11px] text-[#6B7684]">完成正式組</p>
+              <p className="text-base font-bold font-mono tabular-nums text-[#191F28]">
+                {summary.completedSets} 組
+              </p>
+            </div>
+            <div className="pl-4">
+              <p className="text-[11px] text-[#6B7684]">打破 PR</p>
+              <p className="text-base font-bold font-mono tabular-nums text-amber-600">
+                {summary.brokenPRs.length} 項
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Strength Rank Section */}
+        <div className="p-4 rounded-xl bg-[#F4F6F8] space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Award
+                className="w-5 h-5"
+                style={{ color: summary.strengthRank.accentHex }}
+              />
+              <div>
+                <p className="text-[11px] text-[#6B7684]">最新力量牌位</p>
+                <p
+                  className="text-base font-bold"
+                  style={{ color: summary.strengthRank.accentHex }}
+                >
+                  {summary.strengthRank.tierLabel}級
+                  <span className="text-xs font-mono tabular-nums text-[#4E5968] ml-2">
+                    ({summary.strengthRank.relativeScore.toFixed(2)}× 體重)
+                  </span>
+                </p>
+              </div>
+            </div>
+            {summary.strengthRank.nextTierLabel && (
+              <span className="text-xs font-mono tabular-nums text-[#4E5968]">
+                距離{summary.strengthRank.nextTierLabel}{' '}
+                {summary.strengthRank.progressPercent}%
+              </span>
+            )}
+          </div>
+
+          <div className="h-2 rounded-full bg-[#E5E8EB] overflow-hidden">
+            <div
+              className="h-full bg-[#0066FF] rounded-full transition-all"
+              style={{ width: `${summary.strengthRank.progressPercent}%` }}
+            />
+          </div>
+
+          <div className="flex items-center justify-between pt-1 text-xs font-mono tabular-nums font-semibold text-[#333D4B]">
+            <span>推 {summary.strengthRank.bestPush1RM}kg</span>
+            <span>拉 {summary.strengthRank.bestPull1RM}kg</span>
+            <span>蹲 {summary.strengthRank.bestSquat1RM}kg</span>
+          </div>
+        </div>
+
+        {/* Broken PRs List */}
+        {summary.brokenPRs.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold text-amber-700">
+              本次新個人紀錄 (PR)
+            </p>
+            <div className="space-y-1.5 max-h-28 overflow-y-auto">
+              {summary.brokenPRs.map((pr) => (
+                <div
+                  key={pr.exerciseId}
+                  className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between text-xs"
+                >
+                  <span className="text-[#191F28] font-medium truncate pr-2">
+                    {pr.exerciseName.split(' (')[0]}
+                  </span>
+                  <span className="font-mono tabular-nums font-bold text-amber-700 shrink-0">
+                    1RM {pr.new1RM}kg
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Export / Copy Buttons */}
+        <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
           <button
             type="button"
-            onClick={onClose}
-            aria-label="關閉結算視窗"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+            onClick={() => void handleCopyImage()}
+            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            {copyStatus === 'copied' ? (
+              <>
+                <Check className="w-4 h-4" />
+                已複製分享圖
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4" />
+                複製分享圖
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadPng}
+            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#333D4B] hover:bg-[#191F28] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            {copyStatus === 'saved' ? '已下載 PNG' : '匯出 PNG 圖片'}
           </button>
         </div>
-
-        {/* Visual Summary Dashboard Card */}
-        <div className="p-5 space-y-5">
-          <div>
-            <p className="text-xs font-mono text-emerald-400">{summary.date}</p>
-            <h4 className="text-xl font-bold text-white mt-0.5">
-              {summary.title}
-            </h4>
-          </div>
-
-          {/* Key KPIs */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-xl bg-[#0F1115] border border-white/10">
-              <p className="text-[11px] text-zinc-400">本次總容量</p>
-              <p className="text-lg font-bold font-mono text-emerald-400 mt-1">
-                {summary.totalVolumeKg.toLocaleString()}
-                <span className="text-xs font-normal text-zinc-400 ml-0.5">
-                  kg
-                </span>
-              </p>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#0F1115] border border-white/10">
-              <p className="text-[11px] text-zinc-400">完成正式組</p>
-              <p className="text-lg font-bold font-mono text-white mt-1">
-                {summary.completedSets}
-                <span className="text-xs font-normal text-zinc-400 ml-0.5">
-                  組
-                </span>
-              </p>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#0F1115] border border-white/10">
-              <p className="text-[11px] text-zinc-400">打破 PR</p>
-              <p className="text-lg font-bold font-mono text-amber-300 mt-1">
-                {summary.brokenPRs.length}
-                <span className="text-xs font-normal text-zinc-400 ml-0.5">
-                  項
-                </span>
-              </p>
-            </div>
-          </div>
-
-          {/* Strength Rank Section */}
-          <div className="p-4 rounded-xl bg-[#0F1115] border border-white/10 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Award
-                  className="w-5 h-5"
-                  style={{ color: summary.strengthRank.accentHex }}
-                />
-                <div>
-                  <p className="text-[11px] text-zinc-400">最新力量牌位</p>
-                  <p
-                    className="text-base font-bold"
-                    style={{ color: summary.strengthRank.accentHex }}
-                  >
-                    {summary.strengthRank.tierLabel}級
-                    <span className="text-xs font-mono text-zinc-400 ml-2">
-                      ({summary.strengthRank.relativeScore.toFixed(2)}× 體重)
-                    </span>
-                  </p>
-                </div>
-              </div>
-              {summary.strengthRank.nextTierLabel && (
-                <span className="text-xs text-zinc-400">
-                  距離{summary.strengthRank.nextTierLabel}{' '}
-                  {summary.strengthRank.progressPercent}%
-                </span>
-              )}
-            </div>
-
-            <div className="h-2 rounded-full bg-zinc-800 overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 rounded-full transition-all"
-                style={{ width: `${summary.strengthRank.progressPercent}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs font-mono text-zinc-300">
-              <div>推 {summary.strengthRank.bestPush1RM}kg</div>
-              <div>拉 {summary.strengthRank.bestPull1RM}kg</div>
-              <div>蹲 {summary.strengthRank.bestSquat1RM}kg</div>
-            </div>
-          </div>
-
-          {/* Broken PRs List */}
-          {summary.brokenPRs.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-amber-300">
-                本次新個人紀錄 (PR)
-              </p>
-              <div className="space-y-1.5 max-h-28 overflow-y-auto">
-                {summary.brokenPRs.map((pr) => (
-                  <div
-                    key={pr.exerciseId}
-                    className="px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-between text-xs"
-                  >
-                    <span className="text-zinc-100 truncate pr-2">
-                      {pr.exerciseName.split(' (')[0]}
-                    </span>
-                    <span className="font-mono font-bold text-amber-300 shrink-0">
-                      1RM {pr.new1RM}kg
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Export / Copy Buttons */}
-          <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => void handleCopyImage()}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors cursor-pointer"
-            >
-              {copyStatus === 'copied' ? (
-                <>
-                  <Check className="w-4 h-4" />
-                  已複製分享圖
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  複製分享圖
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadPng}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-[#0F1115] hover:bg-white/[0.06] text-zinc-200 border border-white/10 transition-colors cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              {copyStatus === 'saved' ? '已下載 PNG' : '匯出 PNG 圖片'}
-            </button>
-          </div>
-        </div>
       </div>
-    </div>
+    </BottomSheetFrame>
   );
 }

@@ -32,24 +32,24 @@ function getPlainStatusStyle(status: BiomechanicalMetric['status']) {
     case 'OPTIMAL':
       return {
         label: '標準',
-        badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
-        valueClass: 'text-emerald-400',
-        dotClass: 'bg-emerald-400',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        valueClass: 'text-emerald-700',
+        dotClass: 'bg-emerald-600',
       };
     case 'WARNING':
       return {
         label: '可微調',
-        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/25',
-        valueClass: 'text-amber-300',
-        dotClass: 'bg-amber-400',
+        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+        valueClass: 'text-amber-700',
+        dotClass: 'bg-amber-500',
       };
     case 'ERROR':
     default:
       return {
         label: '需注意',
-        badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/25',
-        valueClass: 'text-rose-300',
-        dotClass: 'bg-rose-400',
+        badgeClass: 'bg-red-50 text-red-700 border-red-200',
+        valueClass: 'text-red-700',
+        dotClass: 'bg-red-600',
       };
   }
 }
@@ -93,15 +93,15 @@ export function DiagnosticPanel({
   };
 
   return (
-    <div className="rounded-2xl bg-[#161920] border border-white/10 flex flex-col overflow-hidden">
+    <div className="rounded-xl bg-white border border-[#E5E8EB] flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3">
+      <div className="px-4 py-3.5 border-b border-[#E5E8EB] flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-base font-semibold text-white truncate">
+          <h3 className="text-base font-bold text-[#191F28] truncate">
             動作檢測報告
           </h3>
           {metrics.length > 0 && (
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-[#6B7684] mt-0.5 font-mono tabular-nums">
               {reps.length > 0 && selectedRep === 'ALL'
                 ? `共 ${reps.length} 下有效動作 · `
                 : selectedRep !== 'ALL'
@@ -117,7 +117,7 @@ export function DiagnosticPanel({
           type="button"
           disabled={metrics.length === 0 || isAnalyzing || isSaving || !hasVideo}
           onClick={onSaveReport}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] text-zinc-100 border border-white/10 disabled:opacity-40 transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F4F6F8] hover:bg-[#EDF1F7] text-[#191F28] disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer shrink-0"
         >
           <Save className="w-3.5 h-3.5" />
           {isSaving ? '儲存中...' : '儲存報告'}
@@ -126,14 +126,14 @@ export function DiagnosticPanel({
 
       {/* Rep Selector Bar (Valid Reps Only, SETUP excluded) */}
       {reps.length > 0 && onSelectRep && (
-        <div className="px-4 py-2.5 border-b border-white/10 bg-[#0F1115]/60 flex items-center gap-1.5 overflow-x-auto">
+        <div className="px-4 py-2.5 border-b border-[#E5E8EB] bg-[#F4F6F8] flex items-center gap-1.5 overflow-x-auto">
           <button
             type="button"
             onClick={() => onSelectRep('ALL')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer font-mono tabular-nums ${
               selectedRep === 'ALL'
-                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+                ? 'bg-[#191F28] text-white'
+                : 'text-[#4E5968] hover:text-[#191F28] bg-white'
             }`}
           >
             全部 ({reps.length} 下)
@@ -143,10 +143,10 @@ export function DiagnosticPanel({
               key={rep.repNumber}
               type="button"
               onClick={() => onSelectRep(rep.repNumber)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer font-mono tabular-nums ${
                 selectedRep === rep.repNumber
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+                  ? 'bg-[#191F28] text-white'
+                  : 'text-[#4E5968] hover:text-[#191F28] bg-white'
               }`}
             >
               第 {rep.repNumber} 下
@@ -157,15 +157,19 @@ export function DiagnosticPanel({
 
       {/* Saved Confirmation */}
       {savedReportInfo && (
-        <div className="mx-4 mt-3 px-3 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-300">
+        <div className="mx-4 mt-3 px-3 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-800 font-medium">
           <span>
-            報告已儲存（含 {savedReportInfo.screenshotCount} 張關鍵畫面）
+            報告已儲存（含{' '}
+            <span className="font-mono tabular-nums font-bold">
+              {savedReportInfo.screenshotCount}
+            </span>{' '}
+            張關鍵畫面）
           </span>
           {onViewHistory && (
             <button
               type="button"
               onClick={onViewHistory}
-              className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-medium transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-colors cursor-pointer"
             >
               查看歷史紀錄
             </button>
@@ -176,11 +180,11 @@ export function DiagnosticPanel({
       {/* Coaching Cards */}
       <div className="p-4 space-y-3 flex-1 overflow-y-auto max-h-[680px]">
         {metrics.length === 0 ? (
-          <div className="py-12 px-4 text-center space-y-2 border border-dashed border-white/10 rounded-xl bg-[#0F1115]/60">
-            <p className="text-sm font-medium text-zinc-200">
+          <div className="py-12 px-4 text-center space-y-2 border border-dashed border-[#D1D6DB] rounded-xl bg-[#F8FAFC]">
+            <p className="text-sm font-bold text-[#191F28]">
               尚未產生檢測報告
             </p>
-            <p className="text-xs text-zinc-400 leading-relaxed max-w-xs mx-auto">
+            <p className="text-xs text-[#6B7684] leading-relaxed max-w-xs mx-auto">
               上傳或錄製訓練影片後，點擊上方「開始分析」，系統會為您整理各關節姿勢的教練建議。
             </p>
           </div>
@@ -216,22 +220,22 @@ export function DiagnosticPanel({
             return (
               <div
                 key={metric.id}
-                className="p-4 rounded-xl bg-[#0F1115] border border-white/10 space-y-3"
+                className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E8EB] space-y-3"
               >
                 {/* Row 1: Plain Title + Plain Status */}
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-white leading-snug">
+                  <h4 className="text-sm font-bold text-[#191F28] leading-snug">
                     {title}
                   </h4>
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-xs font-medium border shrink-0 ${statusCfg.badgeClass}`}
+                    className={`px-2 py-0.5 rounded-md text-xs font-semibold border shrink-0 ${statusCfg.badgeClass}`}
                   >
                     {statusCfg.label}
                   </span>
                 </div>
 
                 {/* Row 2: Coaching Tip */}
-                <p className="text-sm text-zinc-300 leading-relaxed">{tip}</p>
+                <p className="text-sm text-[#4E5968] leading-relaxed">{tip}</p>
 
                 {/* Row 3: Jump to Moment Button(s) */}
                 {metric.evidenceFrames.length > 0 && (
@@ -244,10 +248,10 @@ export function DiagnosticPanel({
                           key={frame}
                           type="button"
                           onClick={() => onJumpToFrame(frame)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer font-mono tabular-nums ${
                             isActive
-                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                              : 'bg-[#161920] text-zinc-200 border-white/10 hover:border-white/25 hover:text-white'
+                              ? 'bg-[#EFF6FF] text-[#0066FF] border-[#BFDBFE]'
+                              : 'bg-white text-[#333D4B] border-[#E5E8EB] hover:border-[#CBD5E1] hover:text-[#191F28]'
                           }`}
                         >
                           <Play className="w-3 h-3 fill-current" />
@@ -263,11 +267,11 @@ export function DiagnosticPanel({
                 )}
 
                 {/* Row 4: Progressive Disclosure for Advanced Angle Data */}
-                <div className="pt-2 border-t border-white/[0.06]">
+                <div className="pt-2 border-t border-[#E5E8EB]">
                   <button
                     type="button"
                     onClick={() => toggleDetail(metric.id)}
-                    className="w-full flex items-center justify-between text-xs text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between text-xs font-medium text-[#6B7684] hover:text-[#191F28] transition-colors cursor-pointer"
                   >
                     <span>查看詳細角度數據</span>
                     {isDetailOpen ? (
@@ -278,24 +282,24 @@ export function DiagnosticPanel({
                   </button>
 
                   {isDetailOpen && (
-                    <div className="mt-3 pt-2.5 border-t border-white/[0.06] space-y-2.5">
+                    <div className="mt-3 pt-2.5 border-t border-[#E5E8EB] space-y-2.5">
                       <div className="flex items-baseline justify-between text-xs">
-                        <span className="text-zinc-400">實測角度</span>
+                        <span className="text-[#6B7684]">實測角度</span>
                         <span
-                          className={`font-mono font-semibold text-sm ${statusCfg.valueClass}`}
+                          className={`font-mono tabular-nums font-bold text-sm ${statusCfg.valueClass}`}
                         >
                           {metric.value.toFixed(1)}
                           {metric.unit}
-                          <span className="text-xs font-normal text-zinc-500 ml-2">
+                          <span className="text-xs font-normal text-[#6B7684] ml-2">
                             建議 {metric.idealRange[0]}–{metric.idealRange[1]}
                             {metric.unit}
                           </span>
                         </span>
                       </div>
 
-                      <div className="relative h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+                      <div className="relative h-1.5 rounded-full bg-[#E5E8EB] overflow-hidden">
                         <div
-                          className="absolute inset-y-0 bg-emerald-500/40"
+                          className="absolute inset-y-0 bg-emerald-400/50"
                           style={{
                             left: `${idealLeftPct}%`,
                             width: `${idealWidthPct}%`,
@@ -307,9 +311,9 @@ export function DiagnosticPanel({
                         />
                       </div>
 
-                      <div className="text-[11px] text-zinc-500 space-y-1">
+                      <div className="text-[11px] text-[#6B7684] space-y-1">
                         <p>{getConfidenceLabel(metric.confidence)}</p>
-                        <p className="font-mono text-zinc-500">
+                        <p className="font-mono text-[#8B95A1]">
                           {metric.formulaDesc}
                         </p>
                       </div>
