@@ -304,6 +304,18 @@ function BodyFatGraphic({
   );
 }
 
+const TITLE_START_DELAY = 0.14;
+const TITLE_CHAR_INTERVAL = 0.058;
+
+function getSubtitleDelay(title: string): number {
+  const len = Array.from(title).length;
+  return TITLE_START_DELAY + Math.min(len * TITLE_CHAR_INTERVAL, 1.05) + 0.14;
+}
+
+function getOptionsBaseDelay(title: string): number {
+  return getSubtitleDelay(title) + 0.18;
+}
+
 function CoachQuestionHeader({
   eyebrow,
   title,
@@ -314,10 +326,11 @@ function CoachQuestionHeader({
   subtitle: string;
 }) {
   const titleChars = Array.from(title);
-  const charInterval = 0.022;
-  const titleStartDelay = 0.08;
-  const subtitleDelay =
-    titleStartDelay + Math.min(titleChars.length * charInterval, 0.44) + 0.06;
+  const typingDuration = Math.min(
+    titleChars.length * TITLE_CHAR_INTERVAL,
+    1.05,
+  );
+  const subtitleDelay = getSubtitleDelay(title);
 
   return (
     <div className="space-y-3.5">
@@ -327,9 +340,9 @@ function CoachQuestionHeader({
         animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
         transition={{
           type: 'spring',
-          stiffness: 460,
+          stiffness: 420,
           damping: 20,
-          mass: 0.7,
+          mass: 0.75,
         }}
         className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] dark:bg-[#1677FF]/15"
       >
@@ -352,14 +365,14 @@ function CoachQuestionHeader({
             <motion.span
               key={`${idx}-${ch}`}
               aria-hidden="true"
-              initial={{ opacity: 0, y: 14, scale: 0.78 }}
+              initial={{ opacity: 0, y: 16, scale: 0.72 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{
                 type: 'spring',
-                stiffness: 520,
-                damping: 22,
-                mass: 0.55,
-                delay: titleStartDelay + idx * charInterval,
+                stiffness: 420,
+                damping: 20,
+                mass: 0.65,
+                delay: TITLE_START_DELAY + idx * TITLE_CHAR_INTERVAL,
               }}
               className="inline-block whitespace-pre"
             >
@@ -369,11 +382,11 @@ function CoachQuestionHeader({
           <motion.span
             aria-hidden="true"
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 1, 0, 1, 0] }}
+            animate={{ opacity: [0, 1, 0, 1, 0, 1, 0] }}
             transition={{
-              delay: titleStartDelay,
-              duration: 1.1,
-              times: [0, 0.15, 0.45, 0.75, 1],
+              delay: TITLE_START_DELAY,
+              duration: typingDuration + 0.65,
+              times: [0, 0.12, 0.3, 0.5, 0.7, 0.88, 1],
             }}
             className="inline-block w-[3px] h-[0.92em] ml-1 align-middle rounded-full bg-[#0066FF] dark:bg-[#1677FF]"
           />
@@ -385,7 +398,7 @@ function CoachQuestionHeader({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{
             type: 'spring',
-            stiffness: 400,
+            stiffness: 340,
             damping: 24,
             delay: subtitleDelay,
           }}
@@ -1043,7 +1056,7 @@ export function OnboardingWizard({
                         key={opt.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.44}
+                        staggerBaseDelay={getOptionsBaseDelay('嗨！先認識一下你的生理性別')}
                         onSelect={() => {
                           setGender(opt.id);
                           setValidationError(null);
@@ -1105,7 +1118,7 @@ export function OnboardingWizard({
                     type: 'spring',
                     stiffness: 380,
                     damping: 25,
-                    delay: 0.44,
+                    delay: getOptionsBaseDelay('你的年齡、身高與當前體重？'),
                   }}
                   className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-4"
                 >
@@ -1212,7 +1225,7 @@ export function OnboardingWizard({
                         key={preset.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.44}
+                        staggerBaseDelay={getOptionsBaseDelay('目前體態最接近哪個體脂區間？')}
                         onSelect={() => {
                           setBodyFatPresetId(preset.id);
                           setBodyFatPct(String(preset.value));
@@ -1247,9 +1260,12 @@ export function OnboardingWizard({
 
                 {/* Optional Exact Input */}
                 <motion.div
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.22, delay: 0.44 }}
+                  transition={{
+                    duration: 0.25,
+                    delay: getOptionsBaseDelay('目前體態最接近哪個體脂區間？') + 0.34,
+                  }}
                   className="p-3.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] flex flex-col sm:flex-row sm:items-center gap-3"
                 >
                   <label className="flex-1 flex items-center justify-between gap-3">
@@ -1307,7 +1323,7 @@ export function OnboardingWizard({
                         key={opt.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.44}
+                        staggerBaseDelay={getOptionsBaseDelay('接下來 8 週你最想達成什麼？')}
                         onSelect={() => {
                           setGoal(opt.id);
                           setValidationError(null);
@@ -1364,7 +1380,7 @@ export function OnboardingWizard({
                         key={opt.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.44}
+                        staggerBaseDelay={getOptionsBaseDelay('你的重訓經驗等級？')}
                         onSelect={() => {
                           setExperienceLevel(opt.id);
                           setValidationError(null);
@@ -1420,7 +1436,7 @@ export function OnboardingWizard({
                             key={d}
                             selected={active}
                             staggerIndex={idx}
-                            staggerBaseDelay={0.44}
+                            staggerBaseDelay={getOptionsBaseDelay('每週預計練幾天？每次多長？')}
                             onSelect={() => {
                               setDaysPerWeek(d);
                               setValidationError(null);
@@ -1468,9 +1484,12 @@ export function OnboardingWizard({
 
                   {/* Duration Slider (20 - 150 min) */}
                   <motion.div
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.22, delay: 0.44 }}
+                    transition={{
+                      duration: 0.25,
+                      delay: getOptionsBaseDelay('每週預計練幾天？每次多長？') + 0.4,
+                    }}
                     className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1541,7 +1560,7 @@ export function OnboardingWizard({
                         key={opt.id}
                         selected={active}
                         staggerIndex={idx}
-                        staggerBaseDelay={0.44}
+                        staggerBaseDelay={getOptionsBaseDelay('你平時在哪裡訓練？')}
                         onSelect={() => {
                           setEnvironment(opt.id);
                           setValidationError(null);

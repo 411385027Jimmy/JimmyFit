@@ -71,10 +71,10 @@ export function TactileRippleOption({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{
         type: 'spring',
-        stiffness: 420,
-        damping: 26,
-        mass: 0.75,
-        delay: staggerBaseDelay + staggerIndex * 0.055,
+        stiffness: 380,
+        damping: 25,
+        mass: 0.8,
+        delay: staggerBaseDelay + staggerIndex * 0.08,
       }}
     >
       <motion.button
