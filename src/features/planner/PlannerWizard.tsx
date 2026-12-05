@@ -1,4 +1,4 @@
-import { Dumbbell, Flame, Home, Layers, Zap } from 'lucide-react';
+import { Dumbbell, Flame, Home, Layers, ScanLine, Zap } from 'lucide-react';
 import {
   ENVIRONMENT_LABELS,
   GOAL_PRESCRIPTIONS,
@@ -13,6 +13,7 @@ interface PlannerWizardProps {
   config: PlannerConfig;
   onChange: (next: PlannerConfig) => void;
   onGenerate: () => void;
+  onOpenScanner?: () => void;
   isGenerating?: boolean;
 }
 
@@ -68,6 +69,7 @@ export function PlannerWizard({
   config,
   onChange,
   onGenerate,
+  onOpenScanner,
   isGenerating = false,
 }: PlannerWizardProps) {
   const activeSplitFamily = SPLIT_FAMILIES.find(
@@ -76,13 +78,26 @@ export function PlannerWizard({
 
   return (
     <section className="p-5 rounded-xl bg-[#F4F6F8] space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-[#191F28]">課表設定</h3>
+          <h3 className="text-base font-bold text-[#191F28]">
+            自由訓練 / 快速排課
+          </h3>
           <p className="text-xs text-[#6B7684] mt-0.5">
-            選擇訓練目標、器材環境與分化模式，自動編排組數與休息時間
+            選擇訓練目標、器材環境與分化模式，或掃描現場器材直接開練
           </p>
         </div>
+
+        {onOpenScanner && (
+          <button
+            type="button"
+            onClick={onOpenScanner}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#EFF6FF] hover:bg-blue-100 text-[#0066FF] border border-[#BFDBFE] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer shrink-0"
+          >
+            <ScanLine className="w-3.5 h-3.5" />
+            掃描器材
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

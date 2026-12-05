@@ -7,6 +7,7 @@ import {
   Plus,
   RotateCcw,
   Save,
+  ScanLine,
   X,
 } from 'lucide-react';
 import { MuscleRecoveryHeatmap } from '../../components/MuscleRecoveryHeatmap';
@@ -68,7 +69,14 @@ import { WorkoutExerciseCard } from './WorkoutExerciseCard';
 import {
   createPlannedExerciseItem,
   generateWorkoutSession,
+  getTodayIsoDate,
 } from './workoutGenerator';
+import { EquipmentScannerModal } from '../scanner/EquipmentScannerModal';
+import {
+  resolveExerciseFromScan,
+  type CompressedImagePayload,
+  type EquipmentRecognitionResult,
+} from '../scanner/equipmentVisionService';
 
 interface PlannerPageProps {
   userProfile?: UserProfile | null;
@@ -163,6 +171,7 @@ export function PlannerPage({
     getActivePlanId(),
   );
   const [aiGeneratorOpen, setAiGeneratorOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [editingDayTarget, setEditingDayTarget] = useState<{
     planId: string;
     dayId: string;
@@ -450,6 +459,62 @@ export function PlannerPage({
       // Ignore draft save errors
     }
     showToast(`已載入「Day ${day.dayNumber} ${day.title}」，開始訓練！`);
+  };
+
+  const handleAddRecognizedEquipment = async (
+    result: EquipmentRecognitionResult,
+    capturedImage: CompressedImagePayload,
+  ) => {
+    const { exercise, isCustomCreated } = resolveExerciseFromScan(
+      result,
+      exercises,
+      capturedImage.dataUrl,
+    );
+
+    if (isCustomCreated) {
+      setExercises((prev) =>
+        prev.some((ex) => ex.id === exercise.id) ? prev : [...prev, exercise],
+      );
+      try {
+        const db = await getDB();
+        await db.put('exercises', exercise);
+      } catch {
+        // Ignore IndexedDB errors
+      }
+    }
+
+    const activeGoal = session?.config.goal ?? userProfile?.goal ?? config.goal;
+    const newItem = createPlannedExerciseItem(exercise, activeGoal);
+
+    setSession((prev) => {
+      if (prev) {
+        return {
+          ...prev,
+          items: [...prev.items, newItem],
+          completedAt: undefined,
+        };
+      }
+      return {
+        id: `workout-${Date.now().toString(36)}`,
+        date: getTodayIsoDate(),
+        createdAt: Date.now(),
+        title: '自由訓練 · 今日課表',
+        config: {
+          goal: activeGoal,
+          environment: userProfile?.environment ?? config.environment,
+          splitFamily: 'full_body',
+          splitFocus: 'full_body',
+        },
+        items: [newItem],
+      };
+    });
+
+    setExpandedExerciseIds((prev) =>
+      prev.includes(exercise.id) ? prev : [...prev, exercise.id],
+    );
+    showToast(
+      `已將「${result.equipmentNameZh}」加入今日訓練，可立即調整組數與重量！`,
+    );
   };
 
   const editingPlan = editingDayTarget
@@ -792,6 +857,14 @@ export function PlannerPage({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => setScannerOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+          >
+            <ScanLine className="w-3.5 h-3.5" />
+            掃描器材
+          </button>
+          <button
+            type="button"
             onClick={() => setShowRecoveryMap((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer border ${
               showRecoveryMap
@@ -881,6 +954,7 @@ export function PlannerPage({
               config={config}
               onChange={setConfig}
               onGenerate={() => void handleGenerateWorkout()}
+              onOpenScanner={() => setScannerOpen(true)}
             />
           </motion.div>
         )}
@@ -952,6 +1026,15 @@ export function PlannerPage({
                     </div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setScannerOpen(true)}
+                  title="AI 鏡頭掃描健身器材"
+                  aria-label="AI 鏡頭掃描健身器材"
+                  className="p-2 rounded-lg bg-[#EFF6FF] hover:bg-blue-100 text-[#0066FF] border border-[#BFDBFE] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                >
+                  <ScanLine className="w-4 h-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1166,6 +1249,19 @@ export function PlannerPage({
               void handleStartPlanDayWorkout(editingPlan, day)
             }
             onClose={() => setEditingDayTarget(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* AI Equipment Camera Scanner Fullscreen Modal */}
+      <AnimatePresence>
+        {scannerOpen && (
+          <EquipmentScannerModal
+            key="equipment-scanner-modal"
+            onAddRecognizedEquipment={(result, capturedImage) =>
+              void handleAddRecognizedEquipment(result, capturedImage)
+            }
+            onClose={() => setScannerOpen(false)}
           />
         )}
       </AnimatePresence>
