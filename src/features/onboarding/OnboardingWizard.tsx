@@ -1152,13 +1152,8 @@ export function OnboardingWizard({
                               level={preset.level}
                               active={active}
                             />
-                            <div className="text-right">
-                              <div className="text-lg font-bold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
-                                {preset.label}
-                              </div>
-                              <div className="text-[11px] font-semibold text-[#0066FF] dark:text-[#4096FF]">
-                                {preset.rangeText}
-                              </div>
+                            <div className="text-xl font-bold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
+                              {preset.label}
                             </div>
                           </div>
                           <p className="text-[11px] text-[#4E5968] dark:text-[#9CA3AF] leading-relaxed">
