@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
-  CalendarDays,
   Check,
   Clock,
   Dumbbell,
@@ -794,14 +793,11 @@ export function OnboardingWizard({
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#00C853]/12 text-[#00A846] dark:text-[#00C853] text-xs font-bold">
                 <Check className="w-3.5 h-3.5" />
-                專屬課表與生理基準已生成
+                專屬課表已生成
               </div>
               <h1 className="text-2xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
                 {generatedPlan.name}
               </h1>
-              <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF]">
-                已同步準備寫入你的首筆體態紀錄，進入首頁後可隨時編輯任一動作與組數。
-              </p>
             </div>
 
             {/* Key Physiology Summary Strip */}
@@ -832,41 +828,20 @@ export function OnboardingWizard({
               </div>
             </div>
 
-            {/* Physiological Tailoring Notes */}
-            {physiologyTargets.tailoringHighlights.length > 0 && (
-              <div className="p-4 rounded-xl bg-[#EFF6FF] dark:bg-[#1677FF]/12 space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0066FF] dark:text-[#60A5FA]">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  生理參數連動調整說明
-                </div>
-                <ul className="space-y-1.5">
-                  {physiologyTargets.tailoringHighlights.map((note) => (
-                    <li
-                      key={note}
-                      className="text-xs text-[#333D4B] dark:text-[#D1D5DB] flex items-start gap-2 leading-relaxed"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#0066FF] dark:bg-[#4096FF] mt-1.5 shrink-0" />
-                      <span>{note}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            {/* Compact Weekly Days Preview */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {generatedPlan.days.map((day, idx) => {
+                const topNames = day.exercises
+                  .slice(0, 3)
+                  .map(
+                    (entry) =>
+                      exerciseMap
+                        .get(entry.exerciseId)
+                        ?.name.split(' (')[0] ?? entry.exerciseId,
+                  );
+                const extraCount = Math.max(0, day.exercises.length - 3);
 
-            {/* Generated Weekly Days Preview */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] flex items-center gap-1.5">
-                  <CalendarDays className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
-                  每週 {generatedPlan.days.length} 天課表預覽
-                </span>
-                <span className="text-[11px] font-mono tabular-nums text-[#6B7684] dark:text-[#9CA3AF]">
-                  單次約 {generatedPlan.sessionDurationMin} 分鐘
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {generatedPlan.days.map((day, idx) => (
+                return (
                   <motion.div
                     key={day.id}
                     initial={{ opacity: 0, y: 10 }}
@@ -876,7 +851,7 @@ export function OnboardingWizard({
                       delay: 0.05 * idx,
                       ease: [0.22, 1, 0.36, 1],
                     }}
-                    className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-2.5"
+                    className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div>
@@ -892,31 +867,13 @@ export function OnboardingWizard({
                       </span>
                     </div>
 
-                    <div className="space-y-1.5 pt-1 border-t border-[#E5E8EB] dark:border-white/[0.06]">
-                      {day.exercises.map((entry) => {
-                        const exName =
-                          exerciseMap
-                            .get(entry.exerciseId)
-                            ?.name.split(' (')[0] ?? entry.exerciseId;
-                        return (
-                          <div
-                            key={entry.id}
-                            className="flex items-center justify-between gap-2 text-xs"
-                          >
-                            <span className="text-[#333D4B] dark:text-[#D1D5DB] truncate">
-                              {exName}
-                            </span>
-                            <span className="font-mono tabular-nums text-[11px] text-[#6B7684] dark:text-[#9CA3AF] shrink-0">
-                              {entry.targetSets}×{entry.targetRepsRange} · 休{' '}
-                              {entry.restSeconds}s
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] truncate">
+                      {topNames.join(' · ')}
+                      {extraCount > 0 ? ` 等 ${day.exercises.length} 項` : ''}
+                    </p>
                   </motion.div>
-                ))}
-              </div>
+                );
+              })}
             </div>
           </motion.div>
         </div>
@@ -1377,9 +1334,6 @@ export function OnboardingWizard({
 
                 <div className="space-y-5">
                   <div className="space-y-2.5">
-                    <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] block">
-                      每週訓練天數 *
-                    </span>
                     <div className="grid grid-cols-5 gap-2">
                       {DAYS_OPTIONS.map((d, idx) => {
                         const active = daysPerWeek === d;
