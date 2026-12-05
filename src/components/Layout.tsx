@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { Activity, BarChart3, Dumbbell } from 'lucide-react';
+import { Activity, BarChart3, Dumbbell, User } from 'lucide-react';
 import { NAV_SPRING, PAGE_TRANSITION } from '../lib/motion';
 
-export type NavTab = 'planner' | 'analyzer' | 'history';
+export type NavTab = 'planner' | 'analyzer' | 'history' | 'profile';
 
 interface LayoutProps {
   activeTab: NavTab;
@@ -36,6 +36,12 @@ const NAV_ITEMS: NavItem[] = [
     label: '歷史紀錄',
     shortLabel: '紀錄',
     icon: BarChart3,
+  },
+  {
+    id: 'profile',
+    label: '個人檔案',
+    shortLabel: '個人檔案',
+    icon: User,
   },
 ];
 
@@ -123,9 +129,9 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
       {/* Mobile Bottom Tab Bar with Shared Layout Spring Indicator */}
       <nav
         aria-label="行動端底部導覽列"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-[#E5E8EB] px-3 py-1.5"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-[#E5E8EB] px-2 py-1.5"
       >
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-4 gap-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;

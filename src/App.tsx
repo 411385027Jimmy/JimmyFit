@@ -9,6 +9,7 @@ import { OnboardingWizard } from './features/onboarding/OnboardingWizard';
 import { PlannerPage } from './features/planner/PlannerPage';
 import { generateWeeklyWorkoutPlan } from './features/planner/planGenerator';
 import { getTodayIsoDate } from './features/planner/workoutGenerator';
+import { ProfileBodyMetricsPage } from './features/profile/ProfileBodyMetricsPage';
 import type { MovementArchetype, UserProfile } from './types/fitness';
 import { saveBodyweightKg } from './utils/trainingStats';
 import {
@@ -48,6 +49,10 @@ function readInitialNavigation(): {
 
   if (path.startsWith('/history')) {
     return { tab: 'history', target: null };
+  }
+
+  if (path.startsWith('/profile')) {
+    return { tab: 'profile', target: null };
   }
 
   return { tab: 'planner', target: null };
@@ -155,10 +160,25 @@ export function App() {
   const handleTabChange = (tab: NavTab) => {
     setActiveTab(tab);
     const nextPath =
-      tab === 'planner' ? '/' : tab === 'analyzer' ? '/analyzer' : '/history';
+      tab === 'planner'
+        ? '/'
+        : tab === 'analyzer'
+          ? '/analyzer'
+          : tab === 'history'
+            ? '/history'
+            : '/profile';
     if (window.location.pathname !== nextPath) {
       window.history.pushState({ tab }, '', nextPath);
     }
+  };
+
+  const handleRestartOnboarding = () => {
+    try {
+      localStorage.removeItem('userProfile');
+    } catch {
+      // Ignore storage errors
+    }
+    setUserProfile(null);
   };
 
   return (
@@ -189,6 +209,12 @@ export function App() {
             <HistoryPage
               onAnalyzeExercise={handleAnalyzeExercise}
               onNavigateTab={handleTabChange}
+            />
+          )}
+          {activeTab === 'profile' && (
+            <ProfileBodyMetricsPage
+              userProfile={userProfile}
+              onRestartOnboarding={handleRestartOnboarding}
             />
           )}
         </Layout>
