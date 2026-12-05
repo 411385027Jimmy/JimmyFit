@@ -1253,14 +1253,9 @@ export function OnboardingWizard({
                             <Icon className="w-5 h-5" />
                           </div>
                           <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
-                                {opt.title}
-                              </span>
-                              <span className="text-[11px] font-mono tabular-nums font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-[#22252E] text-[#0066FF] dark:text-[#4096FF]">
-                                {opt.tag}
-                              </span>
-                            </div>
+                            <p className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                              {opt.title}
+                            </p>
                             <p className="text-xs text-[#4E5968] dark:text-[#9CA3AF] leading-relaxed">
                               {opt.desc}
                             </p>
