@@ -78,6 +78,32 @@ export function App() {
     initialNav.target,
   );
 
+  useEffect(() => {
+    const splash = document.getElementById('ironflow-launch-splash');
+    if (!splash) return;
+
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    const holdDelayMs = prefersReducedMotion ? 0 : 460;
+    const fadeDurationMs = prefersReducedMotion ? 140 : 300;
+    let removeTimer: number | undefined;
+
+    const leaveTimer = window.setTimeout(() => {
+      splash.classList.add('is-leaving');
+      removeTimer = window.setTimeout(() => {
+        splash.remove();
+      }, fadeDurationMs);
+    }, holdDelayMs);
+
+    return () => {
+      window.clearTimeout(leaveTimer);
+      if (removeTimer !== undefined) {
+        window.clearTimeout(removeTimer);
+      }
+    };
+  }, []);
+
   const handleOnboardingComplete = useCallback(
     async (profile: UserProfile, preGeneratedPlan?: WorkoutPlan) => {
       const enrichedProfile: UserProfile = {

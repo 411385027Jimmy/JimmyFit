@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Play, Square } from 'lucide-react';
+import {
+  Camera,
+  Cpu,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Play,
+  Sparkles,
+  Square,
+  Trash2,
+} from 'lucide-react';
 import { EXERCISES } from '../../data/exercises';
 import {
   getAllExercises,
@@ -18,6 +28,18 @@ import {
   getFrameAngleOverlays,
   type FramePoseData,
 } from '../../utils/biomechanics';
+import type { CompressedImagePayload } from '../scanner/equipmentVisionService';
+import {
+  analyzeFormWithGemini,
+  compressVideoFrameToJpeg,
+  getSavedAnalysisEngineMode,
+  getSavedGeminiApiKey,
+  hasEnvGeminiApiKey,
+  saveAnalysisEngineMode,
+  saveLocalGeminiApiKey,
+  type AiFormReview,
+  type AnalysisEngineMode,
+} from './aiFormCoachService';
 import {
   captureCompositeScreenshot,
   type DrawingStroke,
@@ -98,6 +120,20 @@ export function AnalyzerPage({
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analysisProgress, setAnalysisProgress] = useState<number>(0);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+
+  // 分析引擎與個人 AI API Key 狀態
+  const [engineMode, setEngineMode] = useState<AnalysisEngineMode>(() =>
+    getSavedAnalysisEngineMode(),
+  );
+  const [apiKeyInput, setApiKeyInput] = useState<string>(() =>
+    getSavedGeminiApiKey(),
+  );
+  const [showApiKeySettings, setShowApiKeySettings] = useState<boolean>(false);
+  const [showApiKeyText, setShowApiKeyText] = useState<boolean>(false);
+  const [apiKeyNotice, setApiKeyNotice] = useState<string | null>(null);
+  const [isAiAnalyzing, setIsAiAnalyzing] = useState<boolean>(false);
+  const [aiReview, setAiReview] = useState<AiFormReview | null>(null);
+  const isEnvKeyConfigured = hasEnvGeminiApiKey();
 
   // 儲存報告狀態
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -259,6 +295,7 @@ export function AnalyzerPage({
     setCurrentFrame(0);
     setIsPlaying(false);
     setSavedReportInfo(null);
+    setAiReview(null);
   };
 
   const handleLoadedMetadata = () => {
@@ -339,46 +376,165 @@ export function AnalyzerPage({
     void handleSeekFrame(currentFrame + delta);
   };
 
-  // 啟動 MediaPipe 整支影片逐格 / 高頻率分析
+  const handleEngineModeChange = (mode: AnalysisEngineMode) => {
+    setEngineMode(mode);
+    saveAnalysisEngineMode(mode);
+    setAnalysisError(null);
+    if (mode === 'gemini' && !apiKeyInput.trim() && !getSavedGeminiApiKey()) {
+      setShowApiKeySettings(true);
+    }
+  };
+
+  const handleSaveApiKey = () => {
+    const trimmed = apiKeyInput.trim();
+    saveLocalGeminiApiKey(trimmed);
+    setApiKeyInput(trimmed);
+    setAnalysisError(null);
+    setApiKeyNotice(trimmed ? '已儲存至瀏覽器本機' : '已清除本機金鑰');
+    window.setTimeout(() => setApiKeyNotice(null), 2600);
+  };
+
+  const handleClearApiKey = () => {
+    saveLocalGeminiApiKey('');
+    setApiKeyInput('');
+    setApiKeyNotice('已清除本機金鑰');
+    window.setTimeout(() => setApiKeyNotice(null), 2600);
+  };
+
+  // 從影片擷取最多 3 張代表性關鍵影格供個人 AI 模型分析
+  const extractKeyframesForGemini = async (
+    video: HTMLVideoElement,
+    analyzedFps: number,
+    analyzedTotal: number,
+    biomechResult: ReturnType<typeof analyzeMovementBiomechanics> | null,
+    signal: AbortSignal,
+  ): Promise<CompressedImagePayload[]> => {
+    const candidateFrames: number[] = [];
+    if (biomechResult && biomechResult.reps.length > 0) {
+      const firstRep = biomechResult.reps[0];
+      candidateFrames.push(
+        firstRep.startFrame,
+        firstRep.bottomFrame,
+        firstRep.endFrame,
+      );
+    } else if (
+      biomechResult &&
+      biomechResult.metrics[0]?.evidenceFrames.length
+    ) {
+      candidateFrames.push(...biomechResult.metrics[0].evidenceFrames.slice(0, 3));
+    } else {
+      const safeTotal = Math.max(3, analyzedTotal);
+      candidateFrames.push(
+        Math.round(safeTotal * 0.2),
+        Math.round(safeTotal * 0.5),
+        Math.round(safeTotal * 0.8),
+      );
+    }
+
+    const uniqueFrames = Array.from(
+      new Set(
+        candidateFrames.map((f) =>
+          Math.max(0, Math.min(Math.max(0, analyzedTotal - 1), f)),
+        ),
+      ),
+    ).slice(0, 3);
+
+    const payloads: CompressedImagePayload[] = [];
+    for (const frameIdx of uniqueFrames) {
+      if (signal.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      await seekVideoToTime(video, frameIdx / Math.max(1, analyzedFps));
+      payloads.push(compressVideoFrameToJpeg(video));
+    }
+    return payloads;
+  };
+
+  // 啟動動作分析（支援網頁輕量模型與個人 Gemini AI API Key）
   const handleStartAnalysis = async () => {
     const video = videoRef.current;
     if (!video || !videoUrl) return;
+
+    const activeKey = apiKeyInput.trim() || getSavedGeminiApiKey();
+    if (engineMode === 'gemini' && !activeKey) {
+      setShowApiKeySettings(true);
+      setAnalysisError(
+        '尚未設定 Gemini API Key：請先輸入個人金鑰並儲存，或切換回「網頁輕量模型」。',
+      );
+      return;
+    }
 
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     setIsAnalyzing(true);
+    setIsAiAnalyzing(false);
     setAnalysisProgress(0);
     setAnalysisError(null);
     setSavedReportInfo(null);
     setSelectedRep('ALL');
 
     try {
-      const {
-        fps: analyzedFps,
-        totalFrames: analyzedTotal,
-        frames,
-      } = await analyzeVideoFrames(video, {
-        fps,
-        maxSamples: 180,
-        signal: controller.signal,
-        onProgress: ({ percent }) => setAnalysisProgress(percent),
-      });
-
-      setFps(analyzedFps);
-      setTotalFrames(analyzedTotal);
-      setPoseFrames(frames);
+      let analyzedFps = fps;
+      let analyzedTotal = totalFrames;
+      let frames = poseFrames;
 
       if (frames.length === 0) {
-        setAnalysisError(
-          '影片中未偵測到清晰的人體骨架，請確認拍攝光線與全身入鏡角度後重試。',
-        );
+        const poseResult = await analyzeVideoFrames(video, {
+          fps,
+          maxSamples: 180,
+          signal: controller.signal,
+          onProgress: ({ percent }) => setAnalysisProgress(percent),
+        });
+        analyzedFps = poseResult.fps;
+        analyzedTotal = poseResult.totalFrames;
+        frames = poseResult.frames;
+        setFps(analyzedFps);
+        setTotalFrames(analyzedTotal);
+        setPoseFrames(frames);
       } else {
-        const result = analyzeMovementBiomechanics(frames, archetype);
+        setAnalysisProgress(100);
+      }
 
-        // 分析完成後自動跳轉至第一個關鍵證據影格方便檢視
-        const firstEvidence = result.metrics[0]?.evidenceFrames[0];
+      const biomechResult =
+        frames.length > 0
+          ? analyzeMovementBiomechanics(frames, archetype)
+          : null;
+
+      if (engineMode === 'local') {
+        if (frames.length === 0) {
+          setAnalysisError(
+            '影片中未偵測到清晰的人體骨架，請確認拍攝光線與全身入鏡角度後重試。',
+          );
+        } else if (biomechResult) {
+          const firstEvidence = biomechResult.metrics[0]?.evidenceFrames[0];
+          if (typeof firstEvidence === 'number') {
+            await seekVideoToTime(video, firstEvidence / analyzedFps);
+            setCurrentFrame(firstEvidence);
+          }
+        }
+      } else {
+        setIsAiAnalyzing(true);
+        const keyframes = await extractKeyframesForGemini(
+          video,
+          analyzedFps,
+          analyzedTotal,
+          biomechResult,
+          controller.signal,
+        );
+        const review = await analyzeFormWithGemini({
+          exerciseName: selectedExercise?.name ?? selectedExerciseId,
+          archetypeLabel: ARCHETYPE_LABELS[archetype],
+          frames: keyframes,
+          metrics: biomechResult?.metrics ?? [],
+          repsCount: biomechResult?.reps.length ?? 0,
+          apiKey: activeKey,
+          signal: controller.signal,
+        });
+        setAiReview(review);
+
+        const firstEvidence = biomechResult?.metrics[0]?.evidenceFrames[0];
         if (typeof firstEvidence === 'number') {
           await seekVideoToTime(video, firstEvidence / analyzedFps);
           setCurrentFrame(firstEvidence);
@@ -396,6 +552,7 @@ export function AnalyzerPage({
       }
     } finally {
       setIsAnalyzing(false);
+      setIsAiAnalyzing(false);
     }
   };
 
@@ -578,6 +735,122 @@ export function AnalyzerPage({
           </div>
         </div>
 
+        {/* Analysis Engine Selector & Personal AI API Key Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] mr-1">
+              分析模型
+            </span>
+            <div className="inline-flex items-center p-1 rounded-full bg-white dark:bg-[#22252E]">
+              <button
+                type="button"
+                disabled={isAnalyzing}
+                onClick={() => handleEngineModeChange('local')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer disabled:opacity-50 ${
+                  engineMode === 'local'
+                    ? 'bg-[#191F28] dark:bg-[#1677FF] text-white'
+                    : 'text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
+                }`}
+              >
+                <Cpu className="w-3.5 h-3.5" />
+                網頁輕量模型
+              </button>
+              <button
+                type="button"
+                disabled={isAnalyzing}
+                onClick={() => handleEngineModeChange('gemini')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer disabled:opacity-50 ${
+                  engineMode === 'gemini'
+                    ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
+                    : 'text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                個人 AI API Key
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowApiKeySettings((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-[#22252E] text-[#333D4B] dark:text-[#E5E7EB] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+          >
+            <KeyRound className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
+            {apiKeyInput.trim() || isEnvKeyConfigured
+              ? '已設定 Gemini Key'
+              : '設定 Gemini Key'}
+          </button>
+        </div>
+
+        {showApiKeySettings && (
+          <div className="p-4 rounded-[20px] bg-white dark:bg-[#22252E] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-extrabold text-[#191F28] dark:text-[#F3F4F6]">
+                個人 Gemini API Key 設定
+              </span>
+              {apiKeyNotice ? (
+                <span className="text-xs font-bold text-[#00A846] dark:text-[#00C853]">
+                  {apiKeyNotice}
+                </span>
+              ) : isEnvKeyConfigured ? (
+                <span className="text-xs font-bold text-[#0066FF] dark:text-[#4096FF]">
+                  已偵測到環境變數金鑰
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[200px]">
+                <input
+                  type={showApiKeyText ? 'text' : 'password'}
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder="貼上您的 Gemini API Key (AIza...)"
+                  aria-label="Gemini API Key"
+                  className="w-full pl-4 pr-10 py-2 rounded-full bg-[#F4F6F8] dark:bg-[#181A20] text-xs font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder:text-[#6B7684] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowApiKeyText((v) => !v)}
+                  aria-label={showApiKeyText ? '隱藏金鑰' : '顯示金鑰'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] cursor-pointer"
+                >
+                  {showApiKeyText ? (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSaveApiKey}
+                className="px-4 py-2 rounded-full text-xs font-bold bg-[#0066FF] dark:bg-[#1677FF] text-white hover:bg-[#0052CC] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+              >
+                儲存金鑰
+              </button>
+
+              {apiKeyInput.trim() && (
+                <button
+                  type="button"
+                  onClick={handleClearApiKey}
+                  aria-label="清除金鑰"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-bold bg-[#F4F6F8] dark:bg-[#181A20] text-[#4E5968] dark:text-[#9CA3AF] hover:text-red-600 dark:hover:text-red-400 transition-transform active:scale-[0.97] cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  清除
+                </button>
+              )}
+            </div>
+
+            <p className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] leading-relaxed">
+              金鑰僅儲存在您的瀏覽器本機（與「器材掃描」共用），不會上傳至伺服器。切換至「個人 AI API Key」後，除了輕量骨架量測外，還會擷取關鍵影格交由 Gemini 進行深度教練評估。
+            </p>
+          </div>
+        )}
+
         {analysisError && (
           <div className="px-4 py-3 rounded-[20px] bg-red-500/12 text-xs font-bold text-red-600 dark:text-red-300">
             {analysisError}
@@ -631,6 +904,8 @@ export function AnalyzerPage({
             fps={fps}
             currentFrame={currentFrame}
             isAnalyzing={isAnalyzing}
+            isAiAnalyzing={isAiAnalyzing}
+            aiReview={aiReview}
             isSaving={isSaving}
             savedReportInfo={savedReportInfo}
             hasVideo={Boolean(videoUrl)}
