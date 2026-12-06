@@ -70,3 +70,12 @@
 .animate-shimmer-bar {
   animation: shimmer-slide 1.3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

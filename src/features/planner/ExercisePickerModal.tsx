@@ -122,54 +122,47 @@ export function ExercisePickerModal({
       maxWidthClass="sm:max-w-xl"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E8EB] dark:border-white/[0.08]">
-        <div className="min-w-0 pr-2">
-          <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6] flex items-center gap-2">
-            {mode === 'replace' && (
-              <RefreshCw className="w-4 h-4 text-[#0066FF] dark:text-[#4096FF] shrink-0" />
-            )}
-            {mode === 'add' ? '新增動作至今日課表' : '同肌群智慧替換'}
-          </h3>
-          <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] truncate mt-0.5">
-            {mode === 'replace' && currentExercise
-              ? `已自動篩選「${defaultMuscle}」同肌群動作，替換後將保留原定組數`
-              : `共 ${exercises.length} 項動作，支援依肌群與器材快速篩選`}
-          </p>
-        </div>
+      <div className="flex items-center justify-between px-6 pt-5 pb-3">
+        <h3 className="text-lg font-extrabold text-[#191F28] dark:text-[#F3F4F6] flex items-center gap-2">
+          {mode === 'replace' && (
+            <RefreshCw className="w-4 h-4 text-[#0066FF] dark:text-[#4096FF] shrink-0" />
+          )}
+          {mode === 'add' ? '新增動作' : '智慧替換動作'}
+        </h3>
         <button
           type="button"
           onClick={onClose}
           aria-label="關閉動作選擇視窗"
-          className="p-1.5 rounded-lg text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-[#F4F6F8] dark:hover:bg-white/[0.06] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+          className="w-9 h-9 rounded-full bg-[#F4F6F8] dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF] flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Search & Filters */}
-      <div className="p-4 space-y-3 border-b border-[#E5E8EB] dark:border-white/[0.08] bg-[#F4F6F8] dark:bg-[#13151B]">
+      {/* Search & Filters (Zero Borders, Full Pill) */}
+      <div className="px-6 pb-4 space-y-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-[#8B95A1] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#8B95A1] absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜尋動作名稱、肌群或器材..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/10 text-sm text-[#191F28] dark:text-[#F3F4F6] placeholder-[#8B95A1] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+            className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[#F4F6F8] dark:bg-[#22252E] text-sm font-medium text-[#191F28] dark:text-[#F3F4F6] placeholder-[#8B95A1] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
           />
         </div>
 
-        {/* Muscle Group Chips */}
+        {/* Muscle Group Pills */}
         <div className="flex flex-wrap gap-1.5">
           {MUSCLE_FILTERS.map((filter) => (
             <button
               key={filter}
               type="button"
               onClick={() => setMuscleFilter(filter)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer border ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer ${
                 muscleFilter === filter
-                  ? 'bg-[#191F28] dark:bg-[#1677FF] text-white border-[#191F28] dark:border-[#1677FF]'
-                  : 'bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF] border-[#E5E8EB] dark:border-transparent hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
+                  ? 'bg-[#191F28] dark:bg-[#1677FF] text-white'
+                  : 'bg-[#F4F6F8] dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]'
               }`}
             >
               {filter}
@@ -177,17 +170,17 @@ export function ExercisePickerModal({
           ))}
         </div>
 
-        {/* Equipment Chips */}
+        {/* Equipment Pills */}
         <div className="flex flex-wrap gap-1.5">
           {EQUIPMENT_FILTERS.map((eq) => (
             <button
               key={eq}
               type="button"
               onClick={() => setEquipmentFilter(eq)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer border ${
+              className={`px-3 py-1 rounded-full text-[11px] font-bold transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer ${
                 equipmentFilter === eq
-                  ? 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 text-[#0066FF] dark:text-[#4096FF] border-[#BFDBFE] dark:border-[#1677FF]/40'
-                  : 'bg-transparent text-[#6B7684] dark:text-[#9CA3AF] border-[#E5E8EB] dark:border-white/10 hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
+                  ? 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 text-[#0066FF] dark:text-[#4096FF]'
+                  : 'bg-[#F4F6F8] dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF]'
               }`}
             >
               {eq}
@@ -197,10 +190,10 @@ export function ExercisePickerModal({
       </div>
 
       {/* Exercise List */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-white dark:bg-[#181A20]">
+      <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-3 bg-white dark:bg-[#181A20]">
         {filtered.length === 0 ? (
-          <p className="text-center text-sm text-[#6B7684] dark:text-[#9CA3AF] py-8">
-            找不到符合條件的動作，請嘗試切換器材或肌群篩選
+          <p className="text-center text-sm font-semibold text-[#6B7684] dark:text-[#9CA3AF] py-8">
+            找不到符合條件的動作
           </p>
         ) : (
           filtered.map((ex) => (
@@ -208,7 +201,7 @@ export function ExercisePickerModal({
               key={ex.id}
               type="button"
               onClick={() => onSelect(ex)}
-              className="w-full text-left p-2.5 rounded-xl bg-[#F4F6F8] dark:bg-[#22252E] hover:bg-[#EFF6FF] dark:hover:bg-[#1677FF]/15 transition-[transform,background-color] duration-150 active:scale-[0.97] flex items-center justify-between gap-3 cursor-pointer"
+              className="w-full text-left p-3.5 rounded-[20px] bg-[#F4F6F8] dark:bg-[#22252E] hover:bg-[#EFF6FF] dark:hover:bg-[#1677FF]/15 transition-[transform,background-color] duration-150 active:scale-[0.98] flex items-center justify-between gap-3 cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
                 {ex.demoImages?.[0] ? (
@@ -216,23 +209,23 @@ export function ExercisePickerModal({
                     src={ex.demoImages[0]}
                     alt={ex.name}
                     loading="lazy"
-                    className="w-11 h-11 rounded-lg object-cover bg-white dark:bg-[#0D0E12] shrink-0"
+                    className="w-11 h-11 rounded-full object-cover bg-white dark:bg-[#0D0E12] shrink-0"
                   />
                 ) : (
-                  <div className="w-11 h-11 rounded-lg bg-white dark:bg-[#181A20] flex items-center justify-center text-[#0066FF] dark:text-[#4096FF] shrink-0">
+                  <div className="w-11 h-11 rounded-full bg-white dark:bg-[#181A20] flex items-center justify-center text-[#0066FF] dark:text-[#4096FF] shrink-0">
                     <Dumbbell className="w-4 h-4" />
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6] truncate">
+                  <p className="text-sm font-extrabold text-[#191F28] dark:text-[#F3F4F6] truncate">
                     {ex.name}
                   </p>
-                  <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] truncate mt-0.5">
+                  <p className="text-xs font-semibold text-[#6B7684] dark:text-[#9CA3AF] truncate mt-0.5">
                     {ex.muscleGroup} · {ex.equipment}
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white dark:bg-[#181A20] text-[#0066FF] dark:text-[#4096FF] shrink-0">
+              <span className="text-xs font-bold px-3.5 py-1.5 rounded-full bg-white dark:bg-[#181A20] text-[#0066FF] dark:text-[#4096FF] shrink-0">
                 {mode === 'replace' ? '替換' : '加入'}
               </span>
             </button>

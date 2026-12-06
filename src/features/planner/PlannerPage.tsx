@@ -3,16 +3,15 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   CheckCircle2,
+  Clock,
   Dumbbell,
-  Plus,
-  RotateCcw,
-  Save,
+  Play,
   ScanLine,
-  X,
+  SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react';
 import { MuscleRecoveryHeatmap } from '../../components/MuscleRecoveryHeatmap';
 import { ShibaMascot } from '../../components/ShibaMascot';
-import { PAGE_TRANSITION } from '../../lib/motion';
 import { EXERCISES } from '../../data/exercises';
 import {
   deleteWorkoutPlan,
@@ -25,6 +24,7 @@ import {
   saveWorkoutPlan,
   seedExercisesIfEmpty,
 } from '../../db/indexedDb';
+import { PAGE_TRANSITION } from '../../lib/motion';
 import type {
   Exercise,
   MovementArchetype,
@@ -42,8 +42,15 @@ import {
   getSavedBodyweightKg,
 } from '../../utils/trainingStats';
 import { getActivePlanId, saveActivePlanId } from '../../utils/userProfile';
+import { EquipmentScannerModal } from '../scanner/EquipmentScannerModal';
+import {
+  resolveExerciseFromScan,
+  type CompressedImagePayload,
+  type EquipmentRecognitionResult,
+} from '../scanner/equipmentVisionService';
 import { AiPlanGeneratorSheet } from './AiPlanGeneratorSheet';
 import { ExercisePickerModal } from './ExercisePickerModal';
+import { FocusWorkoutView } from './FocusWorkoutView';
 import { MyPlansSection } from './MyPlansSection';
 import { PlanDayEditorSheet } from './PlanDayEditorSheet';
 import { PlannerWizard } from './PlannerWizard';
@@ -59,25 +66,16 @@ import {
   type AiPlanGeneratorInput,
 } from './planGenerator';
 import {
-  ENVIRONMENT_LABELS,
-  GOAL_PRESCRIPTIONS,
   SPLIT_FOCUS_LABELS,
   toWorkoutLog,
   type ActiveWorkoutSession,
   type PlannerConfig,
 } from './types';
-import { WorkoutExerciseCard } from './WorkoutExerciseCard';
 import {
   createPlannedExerciseItem,
   generateWorkoutSession,
   getTodayIsoDate,
 } from './workoutGenerator';
-import { EquipmentScannerModal } from '../scanner/EquipmentScannerModal';
-import {
-  resolveExerciseFromScan,
-  type CompressedImagePayload,
-  type EquipmentRecognitionResult,
-} from '../scanner/equipmentVisionService';
 
 interface PlannerPageProps {
   userProfile?: UserProfile | null;
@@ -89,10 +87,9 @@ interface PlannerPageProps {
   onRestartOnboarding?: () => void;
 }
 
-function formatTodayHeader(): string {
+function formatCompactDate(): string {
   const now = new Date();
-  const weekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
-  return `${now.getMonth() + 1}月 ${now.getDate()}日(${weekdays[now.getDay()]})`;
+  return `${now.getMonth() + 1}月${now.getDate()}日`;
 }
 
 const ACTIVE_SESSION_STORAGE_KEY = 'ironflow-active-session-v1';
@@ -163,6 +160,10 @@ export function PlannerPage({
       return null;
     }
   });
+  const [isWorkoutActive, setIsWorkoutActive] = useState<boolean>(false);
+  const [selectedHeroDayId, setSelectedHeroDayId] = useState<string | null>(
+    null,
+  );
   const [expandedExerciseIds, setExpandedExerciseIds] = useState<string[]>(() =>
     session?.items[0] ? [session.items[0].exercise.id] : [],
   );
@@ -194,7 +195,6 @@ export function PlannerPage({
   const [summaryModalData, setSummaryModalData] =
     useState<WorkoutSummaryData | null>(null);
 
-  // 載入歷史訓練日誌（供上次紀錄對照、雙重漸進提示與 72 小時肌群恢復熱圖使用）
   const refreshTrainingHistory = useCallback(async (excludeId?: string) => {
     try {
       const [map, logs] = await Promise.all([
@@ -212,7 +212,7 @@ export function PlannerPage({
     void refreshTrainingHistory(session?.id);
   }, [refreshTrainingHistory, session?.id]);
 
-  // 載入「我的課表」多套週課表清單
+  // Load weekly plans
   useEffect(() => {
     let mounted = true;
     async function loadPlans() {
@@ -233,7 +233,6 @@ export function PlannerPage({
           setActivePlanId(null);
         }
 
-        // 若進行中的訓練來自已被刪除的週課表，自動清理殘留畫面
         setSession((prev) => {
           if (!prev) return prev;
           if (
@@ -269,7 +268,7 @@ export function PlannerPage({
     [workoutLogs, exerciseMap],
   );
 
-  // Sync expanded exercise database into IndexedDB
+  // Sync exercises into IndexedDB
   useEffect(() => {
     let active = true;
     async function syncExercises() {
@@ -334,12 +333,27 @@ export function PlannerPage({
     setStatusNotice(message);
     window.setTimeout(() => {
       setStatusNotice((prev) => (prev === message ? null : prev));
-    }, 4000);
+    }, 3500);
   }, []);
+
+  const activePlan = useMemo(
+    () => plans.find((p) => p.id === activePlanId) ?? plans[0] ?? null,
+    [plans, activePlanId],
+  );
+
+  const heroDay: WorkoutPlanDay | null = useMemo(() => {
+    if (!activePlan || activePlan.days.length === 0) return null;
+    if (selectedHeroDayId) {
+      const matched = activePlan.days.find((d) => d.id === selectedHeroDayId);
+      if (matched) return matched;
+    }
+    return activePlan.days[0];
+  }, [activePlan, selectedHeroDayId]);
 
   const handleSelectPlan = (planId: string) => {
     setActivePlanId(planId);
     saveActivePlanId(planId);
+    setSelectedHeroDayId(null);
   };
 
   const handleRenamePlan = async (planId: string, nextName: string) => {
@@ -363,7 +377,7 @@ export function PlannerPage({
       return { ...prev, title: `${nextName}${suffix}`, sourcePlanId: planId };
     });
     await saveWorkoutPlan(updated).catch(() => {});
-    showToast(`課表已重新命名為「${nextName}」`);
+    showToast(`已更名為「${nextName}」`);
   };
 
   const handleDuplicatePlan = async (planId: string) => {
@@ -400,11 +414,11 @@ export function PlannerPage({
       const nextId = remaining[0]?.id ?? null;
       setActivePlanId(nextId);
       saveActivePlanId(nextId);
+      setSelectedHeroDayId(null);
     }
     if (editingDayTarget?.planId === planId) {
       setEditingDayTarget(null);
     }
-    // 若下方正在執行的課表正是來自這套被刪除的課表，一併清除畫面上的進行中課表
     setSession((prev) => {
       if (!prev) return prev;
       const isFromDeletedPlan =
@@ -412,12 +426,13 @@ export function PlannerPage({
         (target ? prev.title.startsWith(`${target.name} ·`) : false);
       if (isFromDeletedPlan) {
         setRestTimer(null);
+        setIsWorkoutActive(false);
         return null;
       }
       return prev;
     });
     await deleteWorkoutPlan(planId).catch(() => {});
-    showToast('已刪除課表（歷史訓練紀錄不受影響）');
+    showToast('已刪除課表');
   };
 
   const handleAiGenerateNewPlan = async (input: AiPlanGeneratorInput) => {
@@ -425,9 +440,10 @@ export function PlannerPage({
     setPlans((prev) => [newPlan, ...prev]);
     setActivePlanId(newPlan.id);
     saveActivePlanId(newPlan.id);
+    setSelectedHeroDayId(newPlan.days[0]?.id ?? null);
     setAiGeneratorOpen(false);
     await saveWorkoutPlan(newPlan).catch(() => {});
-    showToast(`已生成新課表「${newPlan.name}」（共 ${newPlan.days.length} 天）`);
+    showToast(`已生成「${newPlan.name}」`);
   };
 
   const handleUpdatePlanDay = async (
@@ -451,6 +467,7 @@ export function PlannerPage({
   ) => {
     const newSession = createSessionFromPlanDay(plan, day, exerciseMap);
     setSession(newSession);
+    setIsWorkoutActive(true);
     setShowWizard(false);
     setRestTimer(null);
     if (newSession.items[0]) {
@@ -461,7 +478,18 @@ export function PlannerPage({
     } catch {
       // Ignore draft save errors
     }
-    showToast(`已載入「Day ${day.dayNumber} ${day.title}」，開始訓練！`);
+  };
+
+  const handleHeroStartWorkout = async () => {
+    if (session && !session.completedAt && session.items.length > 0) {
+      setIsWorkoutActive(true);
+      return;
+    }
+    if (activePlan && heroDay && heroDay.exercises.length > 0) {
+      await handleStartPlanDayWorkout(activePlan, heroDay);
+      return;
+    }
+    await handleGenerateWorkout();
   };
 
   const handleAddRecognizedEquipment = async (
@@ -501,7 +529,7 @@ export function PlannerPage({
         id: `workout-${Date.now().toString(36)}`,
         date: getTodayIsoDate(),
         createdAt: Date.now(),
-        title: '自由訓練 · 今日課表',
+        title: '自由訓練',
         config: {
           goal: activeGoal,
           environment: userProfile?.environment ?? config.environment,
@@ -515,9 +543,8 @@ export function PlannerPage({
     setExpandedExerciseIds((prev) =>
       prev.includes(exercise.id) ? prev : [...prev, exercise.id],
     );
-    showToast(
-      `已將「${result.equipmentNameZh}」加入今日訓練，可立即調整組數與重量！`,
-    );
+    setIsWorkoutActive(true);
+    showToast(`已加入「${result.equipmentNameZh}」至今日訓練`);
   };
 
   const editingPlan = editingDayTarget
@@ -531,6 +558,7 @@ export function PlannerPage({
   const handleGenerateWorkout = async () => {
     const newSession = generateWorkoutSession(exercises, config);
     setSession(newSession);
+    setIsWorkoutActive(true);
     setShowWizard(false);
     setRestTimer(null);
     if (newSession.items[0]) {
@@ -538,11 +566,9 @@ export function PlannerPage({
     }
     try {
       await saveWorkoutLog(toWorkoutLog(newSession));
-      showToast(
-        `已生成「${SPLIT_FOCUS_LABELS[config.splitFocus]}」課表（${newSession.items.length} 個動作）`,
-      );
+      showToast(`已開始「${SPLIT_FOCUS_LABELS[config.splitFocus]}」`);
     } catch {
-      showToast('今日課表已生成');
+      showToast('今日課表已就緒');
     }
   };
 
@@ -572,9 +598,6 @@ export function PlannerPage({
         new CustomEvent('ironflow:navigate-analyzer', {
           detail: { exerciseId, archetype: targetArchetype },
         }),
-      );
-      showToast(
-        `已準備導向 ${targetUrl}（請點擊導覽列「AI 動作分析」或待路由對接）`,
       );
     }
   };
@@ -671,14 +694,13 @@ export function PlannerPage({
           : prev,
       );
       setExpandedExerciseIds((prev) => [...prev, exercise.id]);
-      showToast(`已新增「${exercise.name}」至今日課表`);
+      showToast(`已新增「${exercise.name.split(' (')[0]}」`);
     } else {
       const targetIndex = pickerState.targetIndex;
       setSession((prev) => {
         if (!prev) return prev;
         const nextItems = prev.items.map((item, idx) => {
           if (idx !== targetIndex) return item;
-          // 智慧替換時保留原定組數（sets 數量）
           const preservedCount = Math.max(1, item.sets.length);
           const defaultSet = newItem.sets[0];
           const preservedSets: WorkoutSet[] = Array.from(
@@ -691,15 +713,12 @@ export function PlannerPage({
               completed: false,
             }),
           );
-          return {
-            ...newItem,
-            sets: preservedSets,
-          };
+          return { ...newItem, sets: preservedSets };
         });
         return { ...prev, items: nextItems, completedAt: undefined };
       });
       setExpandedExerciseIds((prev) => [...prev, exercise.id]);
-      showToast(`已替換為「${exercise.name}」並保留原定組數`);
+      showToast(`已替換為「${exercise.name.split(' (')[0]}」`);
     }
     setPickerState({ open: false });
   };
@@ -726,7 +745,7 @@ export function PlannerPage({
       });
       return { ...prev, items: nextItems, completedAt: undefined };
     });
-    showToast(`已為「${targetItem.exercise.name.split(' (')[0]}」生成 ${warmups.length} 組漸進熱身組`);
+    showToast(`已加入 ${warmups.length} 組熱身組`);
   };
 
   const handleApplyPlateWeight = (exerciseIndex: number, weightKg: number) => {
@@ -756,9 +775,9 @@ export function PlannerPage({
       const savedLog = toWorkoutLog(finalSession);
       await saveWorkoutLog(savedLog);
       setSession(finalSession);
+      setIsWorkoutActive(false);
       setRestTimer(null);
 
-      // 重新讀取所有紀錄以計算 PR 與最新力量牌位
       const allLogs = await getAllWorkoutLogs();
       setWorkoutLogs(allLogs);
 
@@ -819,7 +838,6 @@ export function PlannerPage({
     });
   }, []);
 
-  // Compute live workout progress stats
   const stats = useMemo(() => {
     if (!session) {
       return { totalSets: 0, completedSets: 0, totalVolumeKg: 0 };
@@ -841,351 +859,431 @@ export function PlannerPage({
     return { totalSets, completedSets, totalVolumeKg };
   }, [session]);
 
+  const hasOngoingSession = Boolean(
+    session && !session.completedAt && session.items.length > 0,
+  );
+
+  // Hero card display data (single visual focus)
+  const heroGoalLabel = hasOngoingSession
+    ? session!.title.split(' · ').pop() || '今日訓練'
+    : heroDay?.title || SPLIT_FOCUS_LABELS[config.splitFocus];
+
+  const heroTitle = hasOngoingSession
+    ? session!.title
+    : heroDay
+      ? `Day ${heroDay.dayNumber} · ${heroDay.title}`
+      : '專屬今日訓練';
+
+  const heroDurationMin =
+    activePlan?.sessionDurationMin ?? userProfile?.sessionDurationMin ?? 60;
+
+  const heroExerciseCount = hasOngoingSession
+    ? session!.items.length
+    : heroDay
+      ? heroDay.exercises.length
+      : 6;
+
+  const heroLeadExercise = useMemo(() => {
+    if (hasOngoingSession && session?.items[0]) {
+      return session.items[0].exercise;
+    }
+    if (heroDay?.exercises[0]) {
+      return exerciseMap.get(heroDay.exercises[0].exerciseId) ?? null;
+    }
+    return null;
+  }, [hasOngoingSession, session, heroDay, exerciseMap]);
+
+  const heroPreviewList = useMemo(() => {
+    if (hasOngoingSession && session) {
+      return session.items.map((item) => ({
+        id: item.exercise.id,
+        exercise: item.exercise,
+        setsCount: item.sets.filter((s) => !s.isWarmup).length,
+        repsLabel: item.targetRepsRange,
+      }));
+    }
+    if (heroDay) {
+      return heroDay.exercises
+        .map((entry) => {
+          const ex = exerciseMap.get(entry.exerciseId);
+          if (!ex) return null;
+          return {
+            id: entry.id,
+            exercise: ex,
+            setsCount: entry.targetSets,
+            repsLabel: entry.targetRepsRange,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+    }
+    return [];
+  }, [hasOngoingSession, session, heroDay, exerciseMap]);
+
   return (
-    <div className="space-y-5 pb-20">
-      {/* Skipped Onboarding Recovery Banner */}
-      {userProfile?.skipped && onRestartOnboarding && (
-        <div className="p-4 rounded-xl bg-[#EFF6FF] dark:bg-[#1677FF]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <ShibaMascot className="w-10 h-10 rounded-lg" alt="柴犬 AI 教練" />
-            <div className="space-y-0.5">
-              <p className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6]">
-                尚未完成 AI 教練個人生理評估
-              </p>
-              <p className="text-xs text-[#4E5968] dark:text-[#B0B8C1]">
-                花 1 分鐘補填性別、年齡與體脂區間，立即算出每日蛋白質、TDEE 與專屬分化課表
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onRestartOnboarding}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer shrink-0 self-start sm:self-center"
-          >
-            開始對話評估
-          </button>
-        </div>
-      )}
-
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
-        <div className="space-y-0.5">
-          <p className="text-xs font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
-            {formatTodayHeader()}
-          </p>
-          <h2 className="text-xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
-            今日課表
-          </h2>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setScannerOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
-          >
-            <ScanLine className="w-3.5 h-3.5" />
-            掃描器材
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowRecoveryMap((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.97] cursor-pointer border ${
-              showRecoveryMap
-                ? 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 text-[#0066FF] dark:text-[#4096FF] border-[#BFDBFE] dark:border-[#1677FF]/40'
-                : 'bg-white dark:bg-[#22252E] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] text-[#333D4B] dark:text-[#E5E7EB] border-transparent'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5 text-[#00C853]" />
-            {showRecoveryMap ? '收合肌群熱圖' : '肌群恢復熱圖'}
-          </button>
-          <span className="text-xs font-medium text-[#4E5968] dark:text-[#9CA3AF] bg-white dark:bg-[#22252E] px-3 py-2 rounded-lg">
-            動作庫{' '}
-            <span className="font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6]">
-              {exercises.length}
-            </span>{' '}
-            項
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowWizard((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-[#22252E] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] text-[#333D4B] dark:text-[#E5E7EB] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            {showWizard ? '收合快速排課' : '快速排課'}
-          </button>
-        </div>
-      </div>
-
-      {/* Collapsible Muscle Recovery Heatmap */}
-      <AnimatePresence initial={false}>
-        {showRecoveryMap && (
-          <motion.div
-            key="recovery-map"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={PAGE_TRANSITION}
-          >
-            <MuscleRecoveryHeatmap
-              recoveryMap={recoveryMap}
-              compact
-              onSelectMuscleFilter={(filterKey) => {
-                if (!session) {
-                  setShowWizard(true);
-                  showToast('請先生成今日課表，再從熱圖加入指定部位動作');
-                  return;
-                }
-                setPickerState({
-                  open: true,
-                  mode: 'add',
-                  initialMuscle: filterKey,
-                });
-              }}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Status Toast */}
+    <div className="space-y-6 pb-8">
+      {/* Toast Feedback Pill */}
       <AnimatePresence>
         {statusNotice && (
           <motion.div
             key="status-toast"
-            initial={{ opacity: 0, y: -6 }}
+            initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
+            exit={{ opacity: 0, y: -8 }}
             transition={PAGE_TRANSITION}
-            className="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-[#00C853]/12 border border-emerald-200 dark:border-[#00C853]/30 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-medium flex items-center gap-2"
+            className="px-4 py-3 rounded-full bg-[#00C853]/15 text-[#00A846] dark:text-[#00C853] text-xs sm:text-sm font-bold flex items-center gap-2"
           >
-            <CheckCircle2 className="w-4 h-4 text-[#00C853] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{statusNotice}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Setup Wizard (Quick Single-Day / Free Workout) */}
-      <AnimatePresence initial={false}>
-        {showWizard && (
-          <motion.div
-            key="planner-wizard"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={PAGE_TRANSITION}
-          >
-            <PlannerWizard
-              config={config}
-              onChange={setConfig}
-              onGenerate={() => void handleGenerateWorkout()}
-              onOpenScanner={() => setScannerOpen(true)}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* ACTIVE FOCUS WORKOUT MODE */}
+      {isWorkoutActive && session ? (
+        <FocusWorkoutView
+          session={session}
+          stats={stats}
+          previousSetsMap={previousSetsMap}
+          expandedExerciseIds={expandedExerciseIds}
+          isSaving={isSaving}
+          onExitFocusView={() => setIsWorkoutActive(false)}
+          onCloseSession={() => {
+            setSession(null);
+            setIsWorkoutActive(false);
+            setRestTimer(null);
+          }}
+          onOpenScanner={() => setScannerOpen(true)}
+          onToggleExpand={handleToggleExpand}
+          onAnalyzePose={handleAnalyzePose}
+          onAddExercise={() => setPickerState({ open: true, mode: 'add' })}
+          onReplaceExercise={(idx) =>
+            setPickerState({ open: true, mode: 'replace', targetIndex: idx })
+          }
+          onRemoveExercise={handleRemoveExercise}
+          onUpdateSet={handleUpdateSet}
+          onToggleSetComplete={handleToggleSetComplete}
+          onAddSet={handleAddSet}
+          onDeleteSet={handleDeleteSet}
+          onOpenPlateCalculator={(idx) => {
+            const item = session.items[idx];
+            if (!item) return;
+            const firstWork = item.sets.find((s) => !s.isWarmup);
+            setPlateCalcTarget({
+              exerciseIndex: idx,
+              exerciseName: item.exercise.name,
+              initialWeightKg: firstWork?.weightKg ?? 60,
+            });
+          }}
+          onGenerateWarmupSets={handleGenerateWarmupSets}
+          onFinishWorkout={() => void handleFinishWorkout()}
+        />
+      ) : (
+        /* HOME FIRST-VIEWPORT: 3 CORE BLOCKS ONLY */
+        <>
+          {/* BLOCK 1: Minimal Top Bar (Date · Today's Goal + Single Circular Scan Button) */}
+          <header className="flex items-center justify-between gap-3 pt-1">
+            <div className="min-w-0">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#191F28] dark:text-[#F3F4F6] tracking-tight truncate">
+                <span className="font-mono tabular-nums">
+                  {formatCompactDate()}
+                </span>
+                <span className="mx-2 text-[#8B95A1]">·</span>
+                <span>{heroGoalLabel}</span>
+              </h2>
+            </div>
 
-      {/* My Weekly Plans Hub & AI Plan Generator Entry */}
-      <MyPlansSection
-        plans={plans}
-        activePlanId={activePlanId}
-        exerciseMap={exerciseMap}
-        onSelectPlan={handleSelectPlan}
-        onRenamePlan={(planId, nextName) =>
-          void handleRenamePlan(planId, nextName)
-        }
-        onDuplicatePlan={(planId) => void handleDuplicatePlan(planId)}
-        onDeletePlan={(planId) => void handleDeletePlan(planId)}
-        onOpenAiGenerator={() => setAiGeneratorOpen(true)}
-        onOpenQuickFreeWorkout={() => setShowWizard((v) => !v)}
-        onEditDay={(plan, day) =>
-          setEditingDayTarget({ planId: plan.id, dayId: day.id })
-        }
-        onStartDayWorkout={(plan, day) =>
-          void handleStartPlanDayWorkout(plan, day)
-        }
-      />
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              title="掃描健身器材"
+              aria-label="掃描器材"
+              className="w-11 h-11 rounded-full bg-[#F4F6F8] dark:bg-[#181A20] hover:bg-[#EDF1F7] dark:hover:bg-[#22252E] text-[#191F28] dark:text-[#F3F4F6] flex items-center justify-center transition-[transform,background-color] duration-150 active:scale-[0.95] cursor-pointer shrink-0"
+            >
+              <ScanLine className="w-5 h-5" />
+            </button>
+          </header>
 
-      {/* Active Workout Player */}
-      {session ? (
-        <section className="space-y-4">
-          {/* Workout Summary Bar (Asymmetric Progress + Inline Telemetry) */}
-          <div className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base sm:text-lg font-bold text-[#191F28] dark:text-[#F3F4F6]">
-                    {session.title}
-                  </h3>
-                  {session.completedAt && (
-                    <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-[#00C853]/15 text-emerald-700 dark:text-[#00C853] border border-emerald-200 dark:border-[#00C853]/30">
-                      已完成
-                    </span>
-                  )}
+          {/* BLOCK 2: Single Hero Today's Workout Card (Rounded 28px, Zero Borders) */}
+          <section className="p-6 rounded-[28px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-6">
+            {/* Optional Day Switcher Pills when active weekly plan has multiple days */}
+            {!hasOngoingSession && activePlan && activePlan.days.length > 1 && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  {activePlan.days.map((d) => {
+                    const selected = heroDay?.id === d.id;
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setSelectedHeroDayId(d.id)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-mono tabular-nums font-bold whitespace-nowrap transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer shrink-0 ${
+                          selected
+                            ? 'bg-[#191F28] dark:bg-[#1677FF] text-white'
+                            : 'bg-white dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF]'
+                        }`}
+                      >
+                        Day {d.dayNumber}
+                      </button>
+                    );
+                  })}
                 </div>
-                <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF]">
-                  <span className="font-mono tabular-nums">{session.date}</span>{' '}
-                  · {GOAL_PRESCRIPTIONS[session.config.goal].label} ·{' '}
-                  {ENVIRONMENT_LABELS[session.config.environment]}
-                </p>
+                {heroDay && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingDayTarget({
+                        planId: activePlan.id,
+                        dayId: heroDay.id,
+                      })
+                    }
+                    aria-label="編輯今日課表動作"
+                    className="w-9 h-9 rounded-full bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#0066FF] flex items-center justify-center transition-transform active:scale-95 cursor-pointer shrink-0"
+                  >
+                    <SlidersHorizontal className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Center Content: Title + Stats on Left, Circular Workout Illustration on Right */}
+            <div className="flex items-end justify-between gap-4">
+              <div className="min-w-0 flex-1 space-y-3">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white dark:bg-[#22252E] text-[#0066FF] dark:text-[#4096FF]">
+                  {hasOngoingSession ? '進行中課表' : activePlan?.name ?? '今日推薦'}
+                </div>
+
+                <h3 className="text-2xl sm:text-[28px] font-extrabold text-[#191F28] dark:text-[#F3F4F6] tracking-tight leading-tight">
+                  {heroTitle}
+                </h3>
+
+                <div className="flex flex-wrap items-center gap-4 text-sm font-bold text-[#4E5968] dark:text-[#9CA3AF]">
+                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                    <Clock className="w-4 h-4 text-[#0066FF] dark:text-[#4096FF]" />
+                    {heroDurationMin} 分鐘
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                    <Dumbbell className="w-4 h-4 text-[#00C853]" />
+                    {heroExerciseCount} 個動作
+                  </span>
+                </div>
+
+                {hasOngoingSession && stats.completedSets > 0 && (
+                  <p className="text-xs font-mono tabular-nums font-bold text-[#00C853]">
+                    已完成 {stats.completedSets} / {stats.totalSets} 組
+                  </p>
+                )}
               </div>
 
-              <div className="flex items-center gap-2 self-start sm:self-center">
-                <div className="flex items-center divide-x divide-[#E5E8EB] dark:divide-white/10 bg-white dark:bg-[#22252E] rounded-lg px-1 py-2">
-                  <div className="px-3">
-                    <div className="text-[11px] text-[#6B7684] dark:text-[#9CA3AF]">
-                      累積容量
-                    </div>
-                    <div className="text-sm font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6]">
-                      {stats.totalVolumeKg.toLocaleString()}{' '}
-                      <span className="text-xs font-normal text-[#6B7684] dark:text-[#9CA3AF]">
-                        kg
-                      </span>
-                    </div>
-                  </div>
-                  <div className="px-3">
-                    <div className="text-[11px] text-[#6B7684] dark:text-[#9CA3AF]">
-                      動作數量
-                    </div>
-                    <div className="text-sm font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6]">
-                      {session.items.length}{' '}
-                      <span className="text-xs font-normal text-[#6B7684] dark:text-[#9CA3AF]">
-                        項
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setScannerOpen(true)}
-                  title="AI 鏡頭掃描健身器材"
-                  aria-label="AI 鏡頭掃描健身器材"
-                  className="p-2 rounded-lg bg-[#EFF6FF] dark:bg-[#1677FF]/20 hover:bg-blue-100 dark:hover:bg-[#1677FF]/30 text-[#0066FF] dark:text-[#4096FF] border border-[#BFDBFE] dark:border-[#1677FF]/40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
-                >
-                  <ScanLine className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSession(null);
-                    setRestTimer(null);
-                  }}
-                  title="關閉目前訓練畫面"
-                  aria-label="關閉目前訓練畫面"
-                  className="p-2 rounded-lg bg-white dark:bg-[#22252E] hover:bg-red-50 dark:hover:bg-red-500/15 text-[#6B7684] dark:text-[#9CA3AF] hover:text-red-600 dark:hover:text-red-400 transition-[transform,background-color,color] duration-150 active:scale-[0.97] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+              {/* Clean Circular Workout Illustration Thumbnail */}
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white dark:bg-[#22252E] shadow-[0_8px_24px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.3)] flex items-center justify-center overflow-hidden shrink-0">
+                {heroLeadExercise?.demoImages?.[0] ? (
+                  <img
+                    src={heroLeadExercise.demoImages[0]}
+                    alt={heroLeadExercise.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Dumbbell className="w-9 h-9 text-[#0066FF] dark:text-[#4096FF]" />
+                )}
               </div>
             </div>
 
-            {/* Primary Set Progress Bar */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[#4E5968] dark:text-[#9CA3AF]">
-                  今日組數進度
-                </span>
-                <span className="font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
-                  {stats.completedSets} / {stats.totalSets} 組
-                </span>
-              </div>
-              <div className="h-2 rounded-full bg-[#E5E8EB] dark:bg-white/10 overflow-hidden">
-                <div
-                  className="h-full bg-[#0066FF] dark:bg-[#1677FF] rounded-full transition-all duration-300"
-                  style={{
-                    width: `${stats.totalSets > 0 ? Math.round((stats.completedSets / stats.totalSets) * 100) : 0}%`,
-                  }}
-                />
-              </div>
-            </div>
+            {/* Full-Width Electric Blue Capsule Primary CTA */}
+            <button
+              type="button"
+              onClick={() => void handleHeroStartWorkout()}
+              className="w-full py-4 px-6 rounded-full text-base font-extrabold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white inline-flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(0,102,255,0.28)] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            >
+              <Play className="w-5 h-5 fill-current" />
+              <span>{hasOngoingSession ? '繼續今日訓練' : '開始今日訓練'}</span>
+            </button>
+          </section>
+
+          {/* BLOCK 3: Secondary Action Capsule Row */}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setShowWizard((v) => !v)}
+              className="py-3.5 px-4 rounded-full text-sm font-bold bg-[#333D4B] dark:bg-[#22252E] hover:bg-[#191F28] dark:hover:bg-[#2A2E39] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            >
+              自由訓練
+            </button>
+            <button
+              type="button"
+              onClick={() => setAiGeneratorOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 py-3.5 px-4 rounded-full text-sm font-bold bg-[#EFF6FF] dark:bg-[#1677FF]/20 hover:bg-blue-100 dark:hover:bg-[#1677FF]/30 text-[#0066FF] dark:text-[#4096FF] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span className="truncate">AI 調整／生成課表</span>
+            </button>
           </div>
 
-          {/* Exercise Cards */}
-          {session.items.length === 0 ? (
-            <div className="p-8 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] border border-dashed border-[#D1D6DB] dark:border-white/15 text-center space-y-3">
-              <Dumbbell className="w-7 h-7 text-[#8B95A1] mx-auto" />
-              <p className="text-sm text-[#6B7684] dark:text-[#9CA3AF]">
-                目前課表沒有動作，請點擊下方按鈕新增或重新排課。
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {session.items.map((item, idx) => (
-                <WorkoutExerciseCard
-                  key={`${item.exercise.id}-${idx}`}
-                  item={item}
-                  index={idx}
-                  isExpanded={expandedExerciseIds.includes(item.exercise.id)}
-                  previousSets={previousSetsMap[item.exercise.id]}
-                  onToggleExpand={() => handleToggleExpand(item.exercise.id)}
-                  onAnalyzePose={handleAnalyzePose}
-                  onReplaceExercise={() =>
-                    setPickerState({
-                      open: true,
-                      mode: 'replace',
-                      targetIndex: idx,
-                    })
-                  }
-                  onRemoveExercise={() => handleRemoveExercise(idx)}
-                  onUpdateSet={(setId, patch) =>
-                    handleUpdateSet(idx, setId, patch)
-                  }
-                  onToggleSetComplete={(setId) =>
-                    handleToggleSetComplete(idx, setId)
-                  }
-                  onAddSet={() => handleAddSet(idx)}
-                  onDeleteSet={(setId) => handleDeleteSet(idx, setId)}
-                  onOpenPlateCalculator={() => {
-                    const firstWork = item.sets.find((s) => !s.isWarmup);
-                    setPlateCalcTarget({
-                      exerciseIndex: idx,
-                      exerciseName: item.exercise.name,
-                      initialWeightKg: firstWork?.weightKg ?? 60,
-                    });
-                  }}
-                  onGenerateWarmupSets={() => handleGenerateWarmupSets(idx)}
+          {/* BELOW THE FOLD: Collapsible Free Workout Setup Wizard */}
+          <AnimatePresence initial={false}>
+            {showWizard && (
+              <motion.div
+                key="planner-wizard"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={PAGE_TRANSITION}
+              >
+                <PlannerWizard
+                  config={config}
+                  onChange={setConfig}
+                  onGenerate={() => void handleGenerateWorkout()}
+                  onOpenScanner={() => setScannerOpen(true)}
                 />
-              ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* BELOW THE FOLD: Skipped Onboarding Gentle Banner */}
+          {userProfile?.skipped && onRestartOnboarding && (
+            <div className="p-5 rounded-[24px] bg-[#EFF6FF] dark:bg-[#1677FF]/15 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <ShibaMascot
+                  className="w-10 h-10 rounded-full shrink-0"
+                  alt="柴犬 AI 教練"
+                />
+                <p className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6] truncate">
+                  完成個人生理評估，解鎖精準熱量與分化
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onRestartOnboarding}
+                className="px-4 py-2 rounded-full text-xs font-bold bg-[#0066FF] dark:bg-[#1677FF] text-white shrink-0 transition-transform active:scale-95 cursor-pointer"
+              >
+                開始評估
+              </button>
             </div>
           )}
 
-          {/* Bottom Controls: Gymwork Dual CTA (Dark Charcoal + Electric Blue) */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+          {/* BELOW THE FOLD: Today's Exercise Preview List (Spacious Vertical Rhythm, Zero Nested Boxes) */}
+          {heroPreviewList.length > 0 && (
+            <section className="space-y-4 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <h3 className="text-lg font-extrabold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
+                  今日動作清單
+                </h3>
+                {activePlan && heroDay && !hasOngoingSession && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingDayTarget({
+                        planId: activePlan.id,
+                        dayId: heroDay.id,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#F4F6F8] dark:bg-[#181A20] text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#0066FF] transition-transform active:scale-95 cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    編輯順序與組數
+                  </button>
+                )}
+              </div>
+
+              <div className="p-5 sm:p-6 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-5">
+                {heroPreviewList.map((entry, idx) => (
+                  <div
+                    key={`${entry.id}-${idx}`}
+                    className="flex items-center justify-between gap-3.5"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      {entry.exercise.demoImages?.[0] ? (
+                        <img
+                          src={entry.exercise.demoImages[0]}
+                          alt={entry.exercise.name}
+                          loading="lazy"
+                          className="w-12 h-12 rounded-full object-cover bg-white dark:bg-[#22252E] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-full bg-white dark:bg-[#22252E] text-[#0066FF] dark:text-[#4096FF] flex items-center justify-center font-mono tabular-nums text-sm font-extrabold shrink-0">
+                          {idx + 1}
+                        </div>
+                      )}
+
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm sm:text-base font-bold text-[#191F28] dark:text-[#F3F4F6] truncate">
+                          {entry.exercise.name.split(' (')[0]}
+                        </p>
+                        <p className="text-xs font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
+                          {entry.exercise.muscleGroup}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="text-xs sm:text-sm font-mono tabular-nums font-extrabold text-[#191F28] dark:text-[#F3F4F6] shrink-0">
+                      {entry.setsCount} × {entry.repsLabel}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* BELOW THE FOLD: My Weekly Plans Management */}
+          <MyPlansSection
+            plans={plans}
+            activePlanId={activePlanId}
+            exerciseMap={exerciseMap}
+            onSelectPlan={handleSelectPlan}
+            onRenamePlan={(planId, nextName) =>
+              void handleRenamePlan(planId, nextName)
+            }
+            onDuplicatePlan={(planId) => void handleDuplicatePlan(planId)}
+            onDeletePlan={(planId) => void handleDeletePlan(planId)}
+            onOpenAiGenerator={() => setAiGeneratorOpen(true)}
+            onEditDay={(plan, day) =>
+              setEditingDayTarget({ planId: plan.id, dayId: day.id })
+            }
+            onStartDayWorkout={(plan, day) =>
+              void handleStartPlanDayWorkout(plan, day)
+            }
+          />
+
+          {/* BELOW THE FOLD: Optional Muscle Recovery Preview Toggle */}
+          <div className="space-y-4">
             <button
               type="button"
-              onClick={() => setPickerState({ open: true, mode: 'add' })}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-[#333D4B] hover:bg-[#191F28] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+              onClick={() => setShowRecoveryMap((v) => !v)}
+              className="w-full py-3.5 px-5 rounded-full text-xs font-bold bg-[#F4F6F8] dark:bg-[#181A20] text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] inline-flex items-center justify-center gap-2 transition-[transform,background-color] duration-150 active:scale-[0.98] cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
-              新增動作
+              <Activity className="w-4 h-4 text-[#00C853]" />
+              {showRecoveryMap ? '收合肌群恢復狀態' : '查看 72 小時肌群恢復狀態'}
             </button>
 
-            <button
-              type="button"
-              disabled={isSaving || session.items.length === 0}
-              onClick={() => void handleFinishWorkout()}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-[#0066FF] hover:bg-[#0052CC] text-white disabled:opacity-50 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
-            >
-              <Save className="w-4 h-4" />
-              {isSaving ? '儲存中...' : '完成訓練並儲存'}
-            </button>
+            <AnimatePresence initial={false}>
+              {showRecoveryMap && (
+                <motion.div
+                  key="recovery-map"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={PAGE_TRANSITION}
+                >
+                  <MuscleRecoveryHeatmap
+                    recoveryMap={recoveryMap}
+                    compact
+                    onSelectMuscleFilter={(filterKey) => {
+                      if (!session) {
+                        setShowWizard(true);
+                        showToast('請先開始訓練，再從熱圖加入指定部位動作');
+                        return;
+                      }
+                      setPickerState({
+                        open: true,
+                        mode: 'add',
+                        initialMuscle: filterKey,
+                      });
+                    }}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
-        </section>
-      ) : (
-        !showWizard &&
-        plans.length === 0 && (
-          <div className="p-8 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] border border-dashed border-[#D1D6DB] dark:border-white/15 text-center space-y-3">
-            <p className="text-sm text-[#4E5968] dark:text-[#9CA3AF]">
-              尚未建立今日課表，點擊下方按鈕開始排課。
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowWizard(true)}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
-            >
-              設定今日課表
-            </button>
-          </div>
-        )
+        </>
       )}
 
       {/* Floating Rest Timer */}

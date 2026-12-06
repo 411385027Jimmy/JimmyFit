@@ -77,11 +77,11 @@ export function BodyMetricFormSheet({
       ariaLabel={initialRecord ? '編輯體態紀錄' : '新增體態紀錄'}
       maxWidthClass="sm:max-w-md"
     >
-      {/* Header */}
-      <div className="px-5 py-4 border-b border-[#E5E8EB] dark:border-white/[0.08] flex items-center justify-between">
+      {/* Header (Zero Border) */}
+      <div className="px-6 pt-5 pb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Scale className="w-4 h-4 text-[#0066FF] dark:text-[#4096FF]" />
-          <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
+          <Scale className="w-5 h-5 text-[#0066FF] dark:text-[#4096FF]" />
+          <h3 className="text-lg font-extrabold text-[#191F28] dark:text-[#F3F4F6]">
             {initialRecord ? '編輯身體數據' : '新增身體數據'}
           </h3>
         </div>
@@ -89,16 +89,16 @@ export function BodyMetricFormSheet({
           type="button"
           onClick={onClose}
           aria-label="關閉輸入抽屜"
-          className="p-1.5 rounded-lg text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-[#F4F6F8] dark:hover:bg-white/[0.06] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+          className="w-9 h-9 rounded-full bg-[#F4F6F8] dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] flex items-center justify-center transition-transform duration-150 active:scale-[0.95] cursor-pointer"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4" />
         </button>
       </div>
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+      <form onSubmit={handleSubmit} className="p-6 pt-2 space-y-4 overflow-y-auto">
         <label className="space-y-1.5 block">
-          <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] flex items-center gap-1.5">
+          <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
             量測日期 *
           </span>
@@ -110,17 +110,17 @@ export function BodyMetricFormSheet({
               setDate(e.target.value);
               setError(null);
             }}
-            className="w-full px-3.5 py-2.5 rounded-lg bg-[#F4F6F8] dark:bg-[#22252E] border border-transparent focus:border-[#0066FF] dark:focus:border-[#1677FF] focus:bg-white dark:focus:bg-[#22252E] text-sm font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] focus:outline-none"
+            className="w-full px-4 py-3 rounded-[18px] bg-[#F4F6F8] dark:bg-[#22252E] text-sm font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] focus:outline-none focus:ring-2 focus:ring-[#0066FF] dark:focus:ring-[#1677FF]"
           />
           {willOverwrite && (
-            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-              此日期已有紀錄，儲存後將自動覆蓋更新該日數值。
+            <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-300">
+              此日期已有紀錄，儲存後將覆蓋更新。
             </p>
           )}
         </label>
 
         <label className="space-y-1.5 block">
-          <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] block">
+          <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] block">
             體重 (kg) *
           </span>
           <input
@@ -135,68 +135,68 @@ export function BodyMetricFormSheet({
               setWeightKg(e.target.value);
               setError(null);
             }}
-            className="w-full px-3.5 py-2.5 rounded-lg bg-[#F4F6F8] dark:bg-[#22252E] border border-transparent focus:border-[#0066FF] dark:focus:border-[#1677FF] focus:bg-white dark:focus:bg-[#22252E] text-lg font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none"
+            className="w-full px-4 py-3 rounded-[18px] bg-[#F4F6F8] dark:bg-[#22252E] text-lg font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0066FF] dark:focus:ring-[#1677FF]"
           />
         </label>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1.5 block">
-            <span className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF] block">
-              骨骼肌量 (kg · 選填)
+            <span className="text-xs font-bold text-[#6B7684] dark:text-[#9CA3AF] block">
+              骨骼肌量 (kg)
             </span>
             <input
               type="number"
               min={10}
               max={90}
               step={0.1}
-              placeholder="例如 33.8"
+              placeholder="33.8"
               value={skeletalMuscleKg}
               onChange={(e) => {
                 setSkeletalMuscleKg(e.target.value);
                 setError(null);
               }}
-              className="w-full px-3.5 py-2.5 rounded-lg bg-[#F4F6F8] dark:bg-[#22252E] border border-transparent focus:border-[#0066FF] dark:focus:border-[#1677FF] focus:bg-white dark:focus:bg-[#22252E] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none"
+              className="w-full px-4 py-3 rounded-[18px] bg-[#F4F6F8] dark:bg-[#22252E] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
             />
           </label>
 
           <label className="space-y-1.5 block">
-            <span className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF] block">
-              體脂率 (% · 選填)
+            <span className="text-xs font-bold text-[#6B7684] dark:text-[#9CA3AF] block">
+              體脂率 (%)
             </span>
             <input
               type="number"
               min={3}
               max={60}
               step={0.1}
-              placeholder="例如 17.5"
+              placeholder="17.5"
               value={bodyFatPct}
               onChange={(e) => {
                 setBodyFatPct(e.target.value);
                 setError(null);
               }}
-              className="w-full px-3.5 py-2.5 rounded-lg bg-[#F4F6F8] dark:bg-[#22252E] border border-transparent focus:border-[#0066FF] dark:focus:border-[#1677FF] focus:bg-white dark:focus:bg-[#22252E] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none"
+              className="w-full px-4 py-3 rounded-[18px] bg-[#F4F6F8] dark:bg-[#22252E] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
             />
           </label>
         </div>
 
         {error && (
-          <div className="px-3 py-2 rounded-lg bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 flex items-center gap-2">
+          <div className="px-4 py-3 rounded-[18px] bg-red-500/12 text-xs font-bold text-red-600 dark:text-red-300 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="pt-2 flex items-center gap-2">
+        <div className="pt-2 flex items-center gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-[#F4F6F8] dark:bg-[#22252E] text-[#4E5968] dark:text-[#D1D5DB] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="flex-1 py-3 rounded-full text-xs font-bold bg-[#F4F6F8] dark:bg-[#22252E] text-[#4E5968] dark:text-[#D1D5DB] hover:bg-[#EDF1F7] dark:hover:bg-[#2A2E39] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             取消
           </button>
           <button
             type="submit"
-            className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="flex-1 py-3 rounded-full text-sm font-bold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
           >
             儲存紀錄
           </button>

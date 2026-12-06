@@ -17,6 +17,7 @@ import type {
   UserProfile,
   WorkoutPlan,
 } from './types/fitness';
+import { computeDailyNutritionTargets } from './utils/physiology';
 import { saveBodyweightKg } from './utils/trainingStats';
 import {
   getSavedUserProfile,
@@ -79,29 +80,34 @@ export function App() {
 
   const handleOnboardingComplete = useCallback(
     async (profile: UserProfile, preGeneratedPlan?: WorkoutPlan) => {
-      saveUserProfile(profile);
-      saveBodyweightKg(profile.weightKg);
+      const enrichedProfile: UserProfile = {
+        ...profile,
+        nutritionTargets:
+          profile.nutritionTargets ?? computeDailyNutritionTargets(profile),
+      };
+      saveUserProfile(enrichedProfile);
+      saveBodyweightKg(enrichedProfile.weightKg);
 
       const generatedPlan =
         preGeneratedPlan ??
         generateWeeklyWorkoutPlan(EXERCISES, {
-          goal: profile.goal,
-          experienceLevel: profile.experienceLevel,
-          daysPerWeek: profile.daysPerWeek,
-          sessionDurationMin: profile.sessionDurationMin,
-          environment: profile.environment,
-          gender: profile.gender,
-          age: profile.age,
-          bodyFatPct: profile.bodyFatPct,
+          goal: enrichedProfile.goal,
+          experienceLevel: enrichedProfile.experienceLevel,
+          daysPerWeek: enrichedProfile.daysPerWeek,
+          sessionDurationMin: enrichedProfile.sessionDurationMin,
+          environment: enrichedProfile.environment,
+          gender: enrichedProfile.gender,
+          age: enrichedProfile.age,
+          bodyFatPct: enrichedProfile.bodyFatPct,
         });
       saveActivePlanId(generatedPlan.id);
 
       const persistWithTimeout = Promise.allSettled([
         saveBodyMetric({
           date: getTodayIsoDate(),
-          weightKg: profile.weightKg,
-          skeletalMuscleKg: profile.skeletalMuscleKg,
-          bodyFatPct: profile.bodyFatPct,
+          weightKg: enrichedProfile.weightKg,
+          skeletalMuscleKg: enrichedProfile.skeletalMuscleKg,
+          bodyFatPct: enrichedProfile.bodyFatPct,
           updatedAt: Date.now(),
         }),
         saveWorkoutPlan(generatedPlan),
@@ -113,16 +119,26 @@ export function App() {
 
       await Promise.race([persistWithTimeout, timeout]);
 
-      setUserProfile(profile);
+      setUserProfile(enrichedProfile);
       setPlanRefreshKey((k) => k + 1);
       setActiveTab('planner');
     },
     [],
   );
 
+  const handleUpdateUserProfile = useCallback((updatedProfile: UserProfile) => {
+    const stamped: UserProfile = {
+      ...updatedProfile,
+      updatedAt: Date.now(),
+    };
+    saveUserProfile(stamped);
+    saveBodyweightKg(stamped.weightKg);
+    setUserProfile(stamped);
+  }, []);
+
   const handleOnboardingSkip = useCallback(() => {
     const now = Date.now();
-    const skippedProfile: UserProfile = {
+    const baseProfile: UserProfile = {
       goal: 'hypertrophy',
       experienceLevel: 'intermediate',
       daysPerWeek: 4,
@@ -133,6 +149,10 @@ export function App() {
       skipped: true,
       createdAt: now,
       updatedAt: now,
+    };
+    const skippedProfile: UserProfile = {
+      ...baseProfile,
+      nutritionTargets: computeDailyNutritionTargets(baseProfile),
     };
     saveUserProfile(skippedProfile);
     setUserProfile(skippedProfile);
@@ -256,6 +276,7 @@ export function App() {
           {activeTab === 'profile' && (
             <ProfileBodyMetricsPage
               userProfile={userProfile}
+              onUpdateUserProfile={handleUpdateUserProfile}
               onRestartOnboarding={handleRestartOnboarding}
               cloudAuth={cloudAuth}
             />

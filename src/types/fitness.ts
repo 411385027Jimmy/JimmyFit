@@ -114,6 +114,18 @@ export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced';
 
 export type MuscleFocusTag = '胸' | '背' | '腿' | '肩' | '手' | '核心';
 
+export interface DailyNutritionTargets {
+  bmrKcal: number;
+  tdeeKcal: number;
+  targetKcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  strategyLabel: string;
+  isCustom?: boolean;
+  updatedAt: number;
+}
+
 export interface UserProfile {
   gender?: Gender;
   age?: number;
@@ -126,6 +138,7 @@ export interface UserProfile {
   weightKg: number;
   skeletalMuscleKg?: number;
   bodyFatPct?: number;
+  nutritionTargets?: DailyNutritionTargets;
   skipped?: boolean;
   createdAt: number;
   updatedAt: number;

@@ -325,9 +325,9 @@ function CoachQuestionHeader({
           damping: 20,
           mass: 0.75,
         }}
-        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] dark:bg-[#1677FF]/15"
+        className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EFF6FF] dark:bg-[#1677FF]/15"
       >
-        <ShibaMascot className="w-8 h-8 rounded-lg" alt="IronFlow 柴犬教練" />
+        <ShibaMascot className="w-7 h-7 rounded-full" alt="IronFlow 柴犬教練" />
         <span className="text-xs font-bold text-[#0066FF] dark:text-[#60A5FA] tracking-wide">
           {eyebrow}
         </span>
@@ -522,8 +522,12 @@ export function OnboardingWizard({
     });
 
     const targets = computePhysiologyTargets(profile, plan);
+    const enrichedProfile: UserProfile = {
+      ...profile,
+      nutritionTargets: targets.nutrition,
+    };
 
-    setComputedProfile(profile);
+    setComputedProfile(enrichedProfile);
     setGeneratedPlan(plan);
     setPhysiologyTargets(targets);
     setCalcStage(0);
@@ -649,50 +653,41 @@ export function OnboardingWizard({
           </div>
 
           {/* Rolling Telemetry Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-1">
-              <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="p-5 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-1">
+              <span className="text-[11px] font-bold text-[#6B7684] dark:text-[#9CA3AF]">
                 每日建議蛋白質
               </span>
-              <div className="text-xl font-bold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF]">
+              <div className="text-xl font-extrabold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF]">
                 {rollingProteinMin}–{rollingProteinMax}
-                <span className="text-xs font-semibold ml-1 text-[#4E5968] dark:text-[#9CA3AF]">
+                <span className="text-xs font-bold ml-1 text-[#4E5968] dark:text-[#9CA3AF]">
                   g
                 </span>
               </div>
-              <span className="text-[11px] text-[#8B95A1] dark:text-[#6B7280] block">
-                保護肌肉合成
-              </span>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-1">
-              <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
-                建議熱量區間 (TDEE)
+            <div className="p-5 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-1">
+              <span className="text-[11px] font-bold text-[#6B7684] dark:text-[#9CA3AF]">
+                每日目標熱量
               </span>
-              <div className="text-xl font-bold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
+              <div className="text-xl font-extrabold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
                 {rollingKcalMin}–{rollingKcalMax}
-                <span className="text-xs font-semibold ml-1 text-[#4E5968] dark:text-[#9CA3AF]">
+                <span className="text-xs font-bold ml-1 text-[#4E5968] dark:text-[#9CA3AF]">
                   kcal
                 </span>
               </div>
-              <span className="text-[11px] font-mono tabular-nums text-[#8B95A1] dark:text-[#6B7280] block">
-                BMR {physiologyTargets.bmrKcal} kcal
-              </span>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-1">
-              <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
+            <div className="p-5 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-1">
+              <span className="text-[11px] font-bold text-[#6B7684] dark:text-[#9CA3AF]">
                 每週有效總組數
               </span>
-              <div className="text-xl font-bold font-mono tabular-nums text-[#00C853]">
+              <div className="text-xl font-extrabold font-mono tabular-nums text-[#00C853]">
                 {rollingWeeklySets}
-                <span className="text-xs font-semibold ml-1 text-[#4E5968] dark:text-[#9CA3AF]">
-                  組 / 週
+                <span className="text-xs font-bold ml-1 text-[#4E5968] dark:text-[#9CA3AF]">
+                  組
                 </span>
               </div>
-              <span className="text-[11px] font-mono tabular-nums text-[#8B95A1] dark:text-[#6B7280] block">
-                {generatedPlan?.days.length ?? 4} 天分化
-              </span>
             </div>
           </div>
 
@@ -768,12 +763,12 @@ export function OnboardingWizard({
   if (phase === 'preview' && generatedPlan && physiologyTargets) {
     return (
       <div className="fixed inset-0 z-50 bg-white dark:bg-[#0D0E12] flex flex-col">
-        <header className="px-4 sm:px-6 pt-4 pb-3 border-b border-[#E5E8EB] dark:border-white/[0.08] shrink-0">
+        <header className="px-4 sm:px-6 pt-4 pb-3 shrink-0">
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setPhase('questions')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 -ml-2 rounded-lg text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-[#F4F6F8] dark:hover:bg-[#181A20] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] bg-[#F4F6F8] dark:bg-[#181A20] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               微調評估
@@ -790,46 +785,62 @@ export function OnboardingWizard({
             className="max-w-2xl mx-auto space-y-5"
           >
             {/* Title */}
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#00C853]/12 text-[#00A846] dark:text-[#00C853] text-xs font-bold">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#00C853]/15 text-[#00A846] dark:text-[#00C853] text-xs font-bold">
                 <Check className="w-3.5 h-3.5" />
-                專屬課表已生成
+                專屬課表與營養目標已就緒
               </div>
-              <h1 className="text-2xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
                 {generatedPlan.name}
               </h1>
             </div>
 
-            {/* Key Physiology Summary Strip */}
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="p-3.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
-                <span className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] block">
-                  每日蛋白質
-                </span>
-                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF]">
-                  {physiologyTargets.proteinMinG}–{physiologyTargets.proteinMaxG}g
-                </span>
-              </div>
-              <div className="p-3.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
-                <span className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] block">
-                  建議熱量
-                </span>
-                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
-                  {physiologyTargets.targetKcalMin}–{physiologyTargets.targetKcalMax}
+            {/* Integrated Daily Nutrition Summary Card */}
+            <div className="p-5 sm:p-6 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-extrabold font-mono tabular-nums text-[#191F28] dark:text-[#F3F4F6]">
+                    {physiologyTargets.nutrition.targetKcal.toLocaleString()}
+                  </span>
+                  <span className="text-xs font-bold text-[#6B7684] dark:text-[#9CA3AF]">
+                    kcal / 日
+                  </span>
+                </div>
+                <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-[#EFF6FF] dark:bg-[#1677FF]/20 text-[#0066FF] dark:text-[#4096FF]">
+                  {physiologyTargets.nutrition.strategyLabel}
                 </span>
               </div>
-              <div className="p-3.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20]">
-                <span className="text-[11px] font-medium text-[#6B7684] dark:text-[#9CA3AF] block">
-                  週總組數
-                </span>
-                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#00C853]">
-                  {physiologyTargets.weeklyTotalSets} 組
-                </span>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="p-3.5 rounded-[18px] bg-white dark:bg-[#22252E] text-center">
+                  <span className="text-[11px] font-bold text-[#6B7684] dark:text-[#9CA3AF] block">
+                    蛋白質
+                  </span>
+                  <span className="text-lg font-extrabold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF]">
+                    {physiologyTargets.nutrition.proteinG}g
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-[18px] bg-white dark:bg-[#22252E] text-center">
+                  <span className="text-[11px] font-bold text-[#6B7684] dark:text-[#9CA3AF] block">
+                    碳水
+                  </span>
+                  <span className="text-lg font-extrabold font-mono tabular-nums text-[#00C853]">
+                    {physiologyTargets.nutrition.carbsG}g
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-[18px] bg-white dark:bg-[#22252E] text-center">
+                  <span className="text-[11px] font-bold text-[#6B7684] dark:text-[#9CA3AF] block">
+                    脂肪
+                  </span>
+                  <span className="text-lg font-extrabold font-mono tabular-nums text-amber-500">
+                    {physiologyTargets.nutrition.fatG}g
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Compact Weekly Days Preview */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {generatedPlan.days.map((day, idx) => {
                 const topNames = day.exercises
                   .slice(0, 3)
@@ -851,23 +862,23 @@ export function OnboardingWizard({
                       delay: 0.05 * idx,
                       ease: [0.22, 1, 0.36, 1],
                     }}
-                    className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-2"
+                    className="p-5 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <span className="text-[11px] font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
+                        <span className="text-[11px] font-mono tabular-nums font-extrabold text-[#0066FF] dark:text-[#4096FF]">
                           DAY {day.dayNumber}
                         </span>
-                        <h3 className="text-sm font-bold text-[#191F28] dark:text-[#F3F4F6]">
+                        <h3 className="text-base font-extrabold text-[#191F28] dark:text-[#F3F4F6]">
                           {day.title}
                         </h3>
                       </div>
-                      <span className="text-[11px] font-mono tabular-nums font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]">
+                      <span className="text-[11px] font-mono tabular-nums font-bold px-3 py-1 rounded-full bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]">
                         {day.exercises.length} 動作
                       </span>
                     </div>
 
-                    <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] truncate">
+                    <p className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF] truncate">
                       {topNames.join(' · ')}
                       {extraCount > 0 ? ` 等 ${day.exercises.length} 項` : ''}
                     </p>
@@ -879,16 +890,16 @@ export function OnboardingWizard({
         </div>
 
         {/* Sticky Confirm CTA */}
-        <footer className="px-4 sm:px-6 py-4 border-t border-[#E5E8EB] dark:border-white/[0.08] bg-white dark:bg-[#0D0E12] shrink-0">
+        <footer className="px-4 sm:px-6 py-4 bg-white dark:bg-[#0D0E12] shrink-0">
           <div className="max-w-2xl mx-auto">
             <button
               type="button"
               disabled={isFinalizing}
               onClick={() => void handleConfirmPlan()}
-              className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-bold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white disabled:opacity-60 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-4 px-6 rounded-full text-base font-extrabold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white disabled:opacity-60 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
-              {isFinalizing ? '正在建立你的專屬訓練空間...' : '開始使用我的專屬課表'}
+              {isFinalizing ? '建立訓練空間中...' : '開始使用我的專屬課表'}
             </button>
           </div>
         </footer>
@@ -914,12 +925,12 @@ export function OnboardingWizard({
                 type="button"
                 onClick={goBack}
                 aria-label="上一步"
-                className="p-2 -ml-2 rounded-lg text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-[#F4F6F8] dark:hover:bg-[#181A20] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+                className="w-9 h-9 rounded-full text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] bg-[#F4F6F8] dark:bg-[#181A20] flex items-center justify-center transition-transform duration-150 active:scale-[0.95] cursor-pointer"
               >
-                <ArrowLeft className="w-5 h-5" />
+                <ArrowLeft className="w-4 h-4" />
               </button>
             ) : (
-              <ShibaMascot className="w-8 h-8 rounded-lg" alt="IronFlow Logo" />
+              <ShibaMascot className="w-8 h-8 rounded-full" alt="IronFlow Logo" />
             )}
             <span className="text-xs font-mono tabular-nums font-bold text-[#6B7684] dark:text-[#9CA3AF]">
               STEP {step} / {TOTAL_STEPS}
@@ -931,7 +942,7 @@ export function OnboardingWizard({
             <button
               type="button"
               onClick={onSkip}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-[#F4F6F8] dark:hover:bg-[#181A20] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full text-xs font-bold text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] bg-[#F4F6F8] dark:bg-[#181A20] transition-transform duration-150 active:scale-[0.97] cursor-pointer"
             >
               先略過
             </button>
@@ -1007,7 +1018,7 @@ export function OnboardingWizard({
                     <button
                       type="button"
                       onClick={onGoogleSignIn}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[#F4F6F8] dark:bg-[#181A20] hover:bg-[#EDF1F7] dark:hover:bg-[#1F222A] text-[#4E5968] dark:text-[#D1D5DB] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-bold bg-[#F4F6F8] dark:bg-[#181A20] hover:bg-[#EDF1F7] dark:hover:bg-[#1F222A] text-[#4E5968] dark:text-[#D1D5DB] transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
                     >
                       已有帳號？使用 Google 登入還原雲端資料
                     </button>
@@ -1033,11 +1044,11 @@ export function OnboardingWizard({
                     damping: 25,
                     delay: getOptionsBaseDelay('你的年齡、身高與當前體重？'),
                   }}
-                  className="p-4 sm:p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-4"
+                  className="p-5 sm:p-6 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-5"
                 >
                   <div className="grid grid-cols-3 gap-3">
                     <label className="space-y-1.5">
-                      <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] block">
+                      <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] block">
                         年齡 (歲) *
                       </span>
                       <input
@@ -1052,12 +1063,12 @@ export function OnboardingWizard({
                           setAge(e.target.value);
                           setValidationError(null);
                         }}
-                        className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+                        className="w-full px-3.5 py-3 rounded-[18px] bg-white dark:bg-[#22252E] text-base font-mono tabular-nums font-extrabold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
                       />
                     </label>
 
                     <label className="space-y-1.5">
-                      <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] block">
+                      <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] block">
                         身高 (cm) *
                       </span>
                       <input
@@ -1072,12 +1083,12 @@ export function OnboardingWizard({
                           setHeightCm(e.target.value);
                           setValidationError(null);
                         }}
-                        className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+                        className="w-full px-3.5 py-3 rounded-[18px] bg-white dark:bg-[#22252E] text-base font-mono tabular-nums font-extrabold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
                       />
                     </label>
 
                     <label className="space-y-1.5">
-                      <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] block">
+                      <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] block">
                         體重 (kg) *
                       </span>
                       <input
@@ -1092,14 +1103,14 @@ export function OnboardingWizard({
                           setWeightKg(e.target.value);
                           setValidationError(null);
                         }}
-                        className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-base font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+                        className="w-full px-3.5 py-3 rounded-[18px] bg-white dark:bg-[#22252E] text-base font-mono tabular-nums font-extrabold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
                       />
                     </label>
                   </div>
 
-                  <div className="pt-3 border-t border-[#E5E8EB] dark:border-white/[0.08]">
+                  <div>
                     <label className="space-y-1.5 block">
-                      <span className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF] flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-[#6B7684] dark:text-[#9CA3AF] flex items-center gap-1.5">
                         <Scale className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
                         骨骼肌量 (kg · 選填)
                       </span>
@@ -1111,7 +1122,7 @@ export function OnboardingWizard({
                         placeholder="例如 33.5（可留空）"
                         value={skeletalMuscleKg}
                         onChange={(e) => setSkeletalMuscleKg(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-sm font-mono tabular-nums font-semibold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+                        className="w-full px-4 py-3 rounded-[18px] bg-white dark:bg-[#22252E] text-sm font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
                       />
                     </label>
                   </div>
@@ -1173,10 +1184,10 @@ export function OnboardingWizard({
                     duration: 0.25,
                     delay: getOptionsBaseDelay('目前體態最接近哪個體脂區間？') + 0.34,
                   }}
-                  className="p-3.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] flex flex-col sm:flex-row sm:items-center gap-3"
+                  className="p-4 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] flex flex-col sm:flex-row sm:items-center gap-3"
                 >
                   <label className="flex-1 flex items-center justify-between gap-3">
-                    <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] shrink-0">
+                    <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] shrink-0">
                       或輸入精確體脂率 (%)
                     </span>
                     <input
@@ -1184,14 +1195,14 @@ export function OnboardingWizard({
                       min={4}
                       max={60}
                       step={0.1}
-                      placeholder="例如 19.5"
+                      placeholder="19.5"
                       value={bodyFatPct}
                       onChange={(e) => {
                         setBodyFatPct(e.target.value);
                         setBodyFatPresetId(null);
                         setValidationError(null);
                       }}
-                      className="w-28 px-3 py-2 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/[0.1] text-sm font-mono tabular-nums font-bold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF] text-right"
+                      className="w-28 px-4 py-2 rounded-full bg-white dark:bg-[#22252E] text-sm font-mono tabular-nums font-extrabold text-[#191F28] dark:text-[#F3F4F6] placeholder-[#B0B8C1] dark:placeholder-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0066FF] text-right"
                     />
                   </label>
                   <button
@@ -1204,9 +1215,9 @@ export function OnboardingWizard({
                       setDirection(1);
                       setStep(4);
                     }}
-                    className="px-3 py-2 rounded-lg text-xs font-semibold text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] bg-white dark:bg-[#22252E] transition-transform duration-150 active:scale-[0.97] cursor-pointer shrink-0"
+                    className="px-4 py-2 rounded-full text-xs font-bold text-[#6B7684] dark:text-[#9CA3AF] bg-white dark:bg-[#22252E] transition-transform duration-150 active:scale-[0.97] cursor-pointer shrink-0"
                   >
-                    暫不填寫，跳過
+                    暫不填寫
                   </button>
                 </motion.div>
               </>
@@ -1388,17 +1399,17 @@ export function OnboardingWizard({
                       duration: 0.25,
                       delay: getOptionsBaseDelay('每週預計練幾天？每次多長？') + 0.4,
                     }}
-                    className="p-4 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-3"
+                    className="p-5 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-3.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="onboarding-duration-slider"
-                        className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF] flex items-center gap-1.5"
+                        className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF] flex items-center gap-1.5"
                       >
                         <Clock className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#4096FF]" />
                         單次訓練時長
                       </label>
-                      <span className="text-base font-bold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF]">
+                      <span className="text-base font-extrabold font-mono tabular-nums text-[#0066FF] dark:text-[#4096FF]">
                         {formatDurationLabel(sessionDurationMin)}
                       </span>
                     </div>
@@ -1413,7 +1424,7 @@ export function OnboardingWizard({
                       onChange={(e) =>
                         setSessionDurationMin(Number(e.target.value))
                       }
-                      className="w-full h-2 bg-[#D1D6DB] dark:bg-white/15 rounded-lg appearance-none cursor-pointer accent-[#0066FF] dark:accent-[#1677FF]"
+                      className="w-full h-2 bg-[#D1D6DB] dark:bg-white/15 rounded-full appearance-none cursor-pointer accent-[#0066FF] dark:accent-[#1677FF]"
                     />
 
                     <div className="flex items-center justify-between gap-1 pt-0.5">
@@ -1424,10 +1435,10 @@ export function OnboardingWizard({
                             key={tick}
                             type="button"
                             onClick={() => setSessionDurationMin(tick)}
-                            className={`px-2 py-1 rounded-md text-[11px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
+                            className={`px-3 py-1 rounded-full text-[11px] font-mono tabular-nums font-bold transition-colors cursor-pointer ${
                               active
                                 ? 'bg-[#0066FF] dark:bg-[#1677FF] text-white'
-                                : 'bg-white dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
+                                : 'bg-white dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF]'
                             }`}
                           >
                             {tick === 120 ? '2h' : `${tick}分`}
@@ -1493,7 +1504,7 @@ export function OnboardingWizard({
 
             {/* Inline Validation Warning */}
             {validationError && (
-              <div className="px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 flex items-center gap-2">
+              <div className="px-4 py-3 rounded-[20px] bg-red-500/12 text-xs font-bold text-red-600 dark:text-red-300 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{validationError}</span>
               </div>
@@ -1503,16 +1514,16 @@ export function OnboardingWizard({
       </div>
 
       {/* Bottom Sticky CTA */}
-      <footer className="px-4 sm:px-6 py-4 border-t border-[#E5E8EB] dark:border-white/[0.08] bg-white dark:bg-[#0D0E12] shrink-0">
+      <footer className="px-4 sm:px-6 py-4 bg-white dark:bg-[#0D0E12] shrink-0">
         <div className="max-w-xl mx-auto">
           <button
             type="button"
             onClick={goNext}
             aria-disabled={!isCurrentStepValid}
-            className={`w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-bold transition-[transform,background-color,opacity] duration-150 active:scale-[0.97] cursor-pointer ${
+            className={`w-full inline-flex items-center justify-center gap-2 py-4 px-6 rounded-full text-sm font-extrabold transition-[transform,background-color,opacity] duration-150 active:scale-[0.97] cursor-pointer ${
               isCurrentStepValid
                 ? 'bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white'
-                : 'bg-[#E5E8EB] dark:bg-[#22252E] text-[#8B95A1] dark:text-[#6B7280]'
+                : 'bg-[#F4F6F8] dark:bg-[#22252E] text-[#8B95A1] dark:text-[#6B7280]'
             }`}
           >
             {step === TOTAL_STEPS ? (

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { TrendingDown, TrendingUp, Sparkles } from 'lucide-react';
+import { Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { NAV_SPRING } from '../../lib/motion';
 import type { BodyMetricRecord, UserProfile } from '../../types/fitness';
 
@@ -41,9 +41,6 @@ function formatShortDate(isoDate: string): string {
   return `${Number(parts[1])}/${Number(parts[2])}`;
 }
 
-/**
- * Convert points to a smooth Catmull-Rom -> Cubic Bezier SVG path
- */
 function buildSmoothPath(points: ChartPoint[]): string {
   if (points.length === 0) return '';
   if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
@@ -75,23 +72,15 @@ function computeProgressFeedback(
   goal: UserProfile['goal'] | undefined,
 ): { text: string; tone: 'positive' | 'neutral' | 'attention' } {
   const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date));
-  if (sorted.length === 0) {
+  if (sorted.length < 2) {
     return {
-      text: '點擊下方「+ 新增紀錄」寫入第一筆身體數據，系統將自動為你繪製變化趨勢。',
-      tone: 'neutral',
-    };
-  }
-  if (sorted.length === 1) {
-    return {
-      text: '已建立基準數據！建議每週固定同一時段量測 1–2 次，累積 2 筆以上即可解鎖趨勢判讀。',
+      text: '持續每週記錄 1–2 次身體數據，自動追蹤變化趨勢。',
       tone: 'neutral',
     };
   }
 
-  // Compare latest record with the previous record (or up to 5 entries ago for broader trend)
   const latest = sorted[sorted.length - 1];
   const baseline = sorted[Math.max(0, sorted.length - 5)];
-
   const weightDiff = Math.round((latest.weightKg - baseline.weightKg) * 10) / 10;
 
   const musclePoints = sorted.filter(
@@ -120,84 +109,63 @@ function computeProgressFeedback(
   if (goal === 'fat_loss') {
     if (fatDiff !== null && fatDiff <= -0.3) {
       return {
-        text: `近期體脂率下降 ${Math.abs(fatDiff).toFixed(1)}%，${
-          muscleDiff !== null && muscleDiff >= -0.2
-            ? '且骨骼肌量維持良好，減脂體態重組成效非常理想！'
-            : '減脂方向正確，記得維持足夠蛋白質攝取保護肌肉量。'
-        }`,
+        text: `近期體脂下降 ${Math.abs(fatDiff).toFixed(1)}%，減脂成效理想！`,
         tone: 'positive',
       };
     }
     if (weightDiff <= -0.3) {
       return {
-        text: `近期體重穩定下降 ${Math.abs(weightDiff).toFixed(1)} kg，減脂節奏良好，繼續保持目前的熱量赤字與訓練頻率！`,
+        text: `近期體重穩定下降 ${Math.abs(weightDiff).toFixed(1)} kg，保持目前熱量赤字節奏。`,
         tone: 'positive',
       };
     }
     if (weightDiff >= 0.8) {
       return {
-        text: `近期體重微幅上升 +${weightDiff.toFixed(1)} kg，若目標為減脂可檢視本週碳水與總熱量攝取，或增加有氧步數。`,
+        text: `近期體重微升 +${weightDiff.toFixed(1)} kg，可微調本週總熱量或活動量。`,
         tone: 'attention',
       };
     }
-    return {
-      text: '近期體重維持平穩，減脂期間可持續搭配高密度訓練並觀察 1–2 週平均變化。',
-      tone: 'neutral',
-    };
+    return { text: '體重維持平穩，建議持續觀察 1–2 週平均趨勢。', tone: 'neutral' };
   }
 
   if (goal === 'strength') {
     if (muscleDiff !== null && muscleDiff >= 0.2) {
       return {
-        text: `骨骼肌量上升 +${muscleDiff.toFixed(1)} kg，肌力儲備同步成長，適合逐步推進三大項目標重量！`,
+        text: `骨骼肌量上升 +${muscleDiff.toFixed(1)} kg，適合推進三大項目標重量！`,
         tone: 'positive',
       };
     }
     if (weightDiff >= -0.4 && weightDiff <= 1.5) {
-      return {
-        text: '體重維持在理想力量支撐區間，營養恢復充足，有助於持續突破大重量 PR。',
-        tone: 'positive',
-      };
+      return { text: '體重處於理想力量支撐區間，恢復節奏良好。', tone: 'positive' };
     }
     if (weightDiff < -1.0) {
       return {
-        text: `近期體重下降 ${Math.abs(weightDiff).toFixed(1)} kg，追求最大肌力期間建議補充足量碳水與睡眠避免力竭。`,
+        text: `近期體重下降 ${Math.abs(weightDiff).toFixed(1)} kg，建議補足練前碳水與睡眠。`,
         tone: 'attention',
       };
     }
-    return {
-      text: '體態數據穩定累積中，持續追蹤體重可更準確計算你的相對力量牌位。',
-      tone: 'neutral',
-    };
+    return { text: '持續追蹤體重，讓力量牌位與熱量推估更精準。', tone: 'neutral' };
   }
 
-  // Default: hypertrophy
   if (muscleDiff !== null && muscleDiff >= 0.2) {
     return {
-      text: `近期骨骼肌量增加 +${muscleDiff.toFixed(1)} kg${
-        fatDiff !== null && fatDiff <= 0.3
-          ? '且體脂控制穩定，乾淨增肌步調非常出色！'
-          : '，增肌趨勢明確，繼續保持漸進超負荷！'
-      }`,
+      text: `骨骼肌量增加 +${muscleDiff.toFixed(1)} kg，乾淨增肌步調非常出色！`,
       tone: 'positive',
     };
   }
   if (weightDiff >= 0.2 && weightDiff <= 1.8) {
     return {
-      text: `近期體重溫和上升 +${weightDiff.toFixed(1)} kg，處於理想的增肌熱量盈餘區間，繼續穩定堆疊訓練容量！`,
+      text: `體重溫和上升 +${weightDiff.toFixed(1)} kg，處於理想增肌盈餘區間。`,
       tone: 'positive',
     };
   }
   if (weightDiff < -0.5) {
     return {
-      text: `近期體重略降 ${Math.abs(weightDiff).toFixed(1)} kg，增肌期建議每日增加約 200–300 大卡優質碳水與蛋白質。`,
+      text: `體重略降 ${Math.abs(weightDiff).toFixed(1)} kg，可每日增加約 200 kcal 優質碳水。`,
       tone: 'attention',
     };
   }
-  return {
-    text: '近期體態數據穩定維持，持續記錄體重與肌量能幫你精準調整增肌熱量與訓練量。',
-    tone: 'neutral',
-  };
+  return { text: '體態數據穩定維持，持續記錄即可精準微調熱量。', tone: 'neutral' };
 }
 
 export function BodyMetricsChart({
@@ -207,7 +175,6 @@ export function BodyMetricsChart({
   userProfile,
 }: BodyMetricsChartProps) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-
   const meta = METRIC_META[activeMetric];
 
   const series = useMemo(() => {
@@ -256,12 +223,7 @@ export function BodyMetricsChart({
           ? padLeft + plotW / 2
           : padLeft + (idx / (series.length - 1)) * plotW;
       const y = padTop + (1 - (item.value - computedMin) / range) * plotH;
-      return {
-        date: item.date,
-        value: item.value,
-        x,
-        y,
-      };
+      return { date: item.date, value: item.value, x, y };
     });
 
     const line = buildSmoothPath(pts);
@@ -293,9 +255,9 @@ export function BodyMetricsChart({
 
   return (
     <div className="space-y-4">
-      {/* Metric Curve Switcher + Active Point Readout */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#22252E] self-start">
+      {/* Metric Curve Switcher (Full Pill) + Active Point Readout */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white dark:bg-[#22252E]">
           {METRIC_ORDER.map((key) => {
             const isActive = activeMetric === key;
             return (
@@ -303,7 +265,7 @@ export function BodyMetricsChart({
                 key={key}
                 type="button"
                 onClick={() => onChangeMetric(key)}
-                className={`relative px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-transform duration-150 active:scale-[0.97] cursor-pointer ${
+                className={`relative px-4 py-1.5 rounded-full text-xs font-bold transition-transform duration-150 active:scale-[0.97] cursor-pointer ${
                   isActive
                     ? 'text-white'
                     : 'text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
@@ -313,7 +275,7 @@ export function BodyMetricsChart({
                   <motion.div
                     layoutId="body-metric-chart-tab"
                     transition={NAV_SPRING}
-                    className="absolute inset-0 rounded-lg bg-[#0066FF] dark:bg-[#1677FF]"
+                    className="absolute inset-0 rounded-full bg-[#0066FF] dark:bg-[#1677FF]"
                   />
                 )}
                 <span className="relative z-10">
@@ -325,19 +287,19 @@ export function BodyMetricsChart({
         </div>
 
         {activePoint && (
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-[#22252E] text-xs self-start sm:self-center">
-            <span className="font-mono tabular-nums text-[#6B7684] dark:text-[#9CA3AF]">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#22252E] text-xs">
+            <span className="font-mono tabular-nums font-bold text-[#6B7684] dark:text-[#9CA3AF]">
               {activePoint.date}
             </span>
-            <span className="font-mono tabular-nums font-bold text-[#0066FF] dark:text-[#4096FF]">
+            <span className="font-mono tabular-nums font-extrabold text-[#0066FF] dark:text-[#4096FF]">
               {activePoint.value.toFixed(1)} {meta.unit}
             </span>
           </div>
         )}
       </div>
 
-      {/* SVG Area Chart Stage */}
-      <div className="rounded-xl bg-white dark:bg-[#22252E] p-3 sm:p-4">
+      {/* SVG Smooth Area Chart Stage */}
+      <div className="rounded-[20px] bg-white dark:bg-[#22252E] p-4">
         {points.length === 0 ? (
           <div className="py-5 text-center space-y-3">
             <svg
@@ -362,14 +324,14 @@ export function BodyMetricsChart({
                 strokeWidth="3"
                 strokeLinecap="round"
               />
-              <circle cx="20" cy="34" r="4" fill="#1677FF" />
-              <circle cx="105" cy="36" r="4" fill="#1677FF" />
-              <circle cx="185" cy="60" r="4.5" fill="#1677FF" />
-              <circle cx="265" cy="73" r="4" fill="#1677FF" />
-              <circle cx="340" cy="58" r="4" fill="#1677FF" />
+              <circle cx="20" cy="34" r="4.5" fill="#1677FF" />
+              <circle cx="105" cy="36" r="4.5" fill="#1677FF" />
+              <circle cx="185" cy="60" r="5" fill="#1677FF" />
+              <circle cx="265" cy="73" r="4.5" fill="#1677FF" />
+              <circle cx="340" cy="58" r="4.5" fill="#1677FF" />
             </svg>
-            <p className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF]">
-              尚無「{meta.label}」紀錄，新增資料後即可透過圖表檢視變化曲線。
+            <p className="text-xs font-semibold text-[#6B7684] dark:text-[#9CA3AF]">
+              透過圖表檢視你的{meta.label}變化曲線
             </p>
           </div>
         ) : (
@@ -392,7 +354,6 @@ export function BodyMetricsChart({
               </linearGradient>
             </defs>
 
-            {/* Horizontal Grid Lines + Y-Axis Mono Labels */}
             {[
               { val: maxY, y: padTop },
               { val: midY, y: padTop + plotH / 2 },
@@ -405,7 +366,7 @@ export function BodyMetricsChart({
                   x2={width - padRight}
                   y2={tick.y}
                   stroke="currentColor"
-                  strokeOpacity="0.1"
+                  strokeOpacity="0.08"
                   strokeDasharray="4 4"
                   strokeWidth="1"
                 />
@@ -422,7 +383,6 @@ export function BodyMetricsChart({
               </g>
             ))}
 
-            {/* Selected Vertical Reference Line */}
             {activePoint && (
               <line
                 x1={activePoint.x}
@@ -430,29 +390,26 @@ export function BodyMetricsChart({
                 x2={activePoint.x}
                 y2={padTop + plotH}
                 stroke="#1677FF"
-                strokeOpacity="0.35"
+                strokeOpacity="0.3"
                 strokeWidth="1.5"
               />
             )}
 
-            {/* Area Fill */}
             {areaPath && (
               <path d={areaPath} fill="url(#electricBlueArea)" />
             )}
 
-            {/* Smooth Curve */}
             {points.length >= 2 && (
               <path
                 d={linePath}
                 fill="none"
                 stroke="#1677FF"
-                strokeWidth="3"
+                strokeWidth="3.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             )}
 
-            {/* Interactive Data Points */}
             {points.map((pt, idx) => {
               const isSelected = activePoint?.date === pt.date;
               const showXLabel =
@@ -469,25 +426,23 @@ export function BodyMetricsChart({
                   onClick={() => setSelectedDate(pt.date)}
                 >
                   <circle cx={pt.x} cy={pt.y} r="16" fill="transparent" />
-
                   {isSelected && (
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r="9"
+                      r="9.5"
                       fill="#1677FF"
-                      fillOpacity="0.2"
+                      fillOpacity="0.18"
                     />
                   )}
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={isSelected ? 5.5 : 4}
+                    r={isSelected ? 5.5 : 4.2}
                     fill={isSelected ? '#1677FF' : '#FFFFFF'}
                     stroke="#1677FF"
                     strokeWidth="2.5"
                   />
-
                   {showXLabel && (
                     <text
                       x={pt.x}
@@ -508,22 +463,22 @@ export function BodyMetricsChart({
         )}
       </div>
 
-      {/* Plain-Language Progress Feedback */}
+      {/* Borderless Plain-Language Progress Feedback */}
       <div
-        className={`px-3.5 py-3 rounded-xl text-xs leading-relaxed font-medium flex items-start gap-2.5 ${
+        className={`px-4 py-3 rounded-[20px] text-xs leading-relaxed font-semibold flex items-center gap-2.5 ${
           insight.tone === 'positive'
-            ? 'bg-emerald-50 dark:bg-[#00C853]/12 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-[#00C853]/30'
+            ? 'bg-emerald-500/12 text-[#00A846] dark:text-[#00C853]'
             : insight.tone === 'attention'
-              ? 'bg-amber-50 dark:bg-amber-500/12 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-500/30'
+              ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
               : 'bg-white dark:bg-[#22252E] text-[#4E5968] dark:text-[#9CA3AF]'
         }`}
       >
         {insight.tone === 'positive' ? (
-          <TrendingUp className="w-4 h-4 text-[#00C853] shrink-0 mt-0.5" />
+          <TrendingUp className="w-4 h-4 text-[#00C853] shrink-0" />
         ) : insight.tone === 'attention' ? (
-          <TrendingDown className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+          <TrendingDown className="w-4 h-4 text-amber-500 shrink-0" />
         ) : (
-          <Sparkles className="w-4 h-4 text-[#0066FF] dark:text-[#4096FF] shrink-0 mt-0.5" />
+          <Sparkles className="w-4 h-4 text-[#0066FF] dark:text-[#4096FF] shrink-0" />
         )}
         <span>{insight.text}</span>
       </div>

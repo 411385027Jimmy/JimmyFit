@@ -494,11 +494,11 @@ export function AnalyzerPage({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 pb-6">
       {/* Top Header & Exercise Selector */}
-      <div className="p-5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <h2 className="text-xl font-bold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
+      <div className="p-5 sm:p-6 rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] space-y-5">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
             動作分析
           </h2>
 
@@ -509,7 +509,7 @@ export function AnalyzerPage({
                 type="button"
                 disabled={!videoUrl}
                 onClick={handleStartAnalysis}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-bold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
                 開始分析
@@ -518,25 +518,25 @@ export function AnalyzerPage({
               <button
                 type="button"
                 onClick={handleCancelAnalysis}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-500/30 hover:bg-red-100 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer font-mono tabular-nums"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-bold bg-red-500/15 text-red-600 dark:text-red-300 hover:bg-red-500/25 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer font-mono tabular-nums"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
-                停止分析 ({analysisProgress}%)
+                停止 ({analysisProgress}%)
               </button>
             )}
           </div>
         </div>
 
-        {/* Exercise & Movement Type Selector Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-4 border-t border-[#E5E8EB] dark:border-white/[0.08]">
+        {/* Exercise & Movement Type Selector Row (Zero Borders) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <label className="space-y-1.5">
-            <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF]">
+            <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF]">
               訓練動作
             </span>
             <select
               value={selectedExerciseId}
               onChange={(e) => handleExerciseChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/10 text-sm font-medium text-[#191F28] dark:text-[#F3F4F6] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+              className="w-full px-4 py-2.5 rounded-full bg-white dark:bg-[#22252E] text-sm font-bold text-[#191F28] dark:text-[#F3F4F6] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
             >
               {exercises.map((ex) => (
                 <option key={ex.id} value={ex.id}>
@@ -547,7 +547,7 @@ export function AnalyzerPage({
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF]">
+            <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF]">
               動作類型
             </span>
             <select
@@ -555,7 +555,7 @@ export function AnalyzerPage({
               onChange={(e) =>
                 setArchetype(e.target.value as MovementArchetype)
               }
-              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#22252E] border border-[#D1D6DB] dark:border-white/10 text-sm font-medium text-[#191F28] dark:text-[#F3F4F6] focus:outline-none focus:border-[#0066FF] dark:focus:border-[#1677FF]"
+              className="w-full px-4 py-2.5 rounded-full bg-white dark:bg-[#22252E] text-sm font-bold text-[#191F28] dark:text-[#F3F4F6] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
             >
               {ARCHETYPE_OPTIONS.map((arch) => (
                 <option key={arch} value={arch}>
@@ -566,10 +566,10 @@ export function AnalyzerPage({
           </label>
 
           <div className="space-y-1.5">
-            <span className="text-xs font-semibold text-[#4E5968] dark:text-[#9CA3AF]">
+            <span className="text-xs font-bold text-[#4E5968] dark:text-[#9CA3AF]">
               建議拍攝視角
             </span>
-            <div className="h-[38px] px-3 rounded-lg bg-white dark:bg-[#22252E] flex items-center gap-2 text-sm font-medium text-[#333D4B] dark:text-[#E5E7EB]">
+            <div className="h-[42px] px-4 rounded-full bg-white dark:bg-[#22252E] flex items-center gap-2 text-sm font-bold text-[#333D4B] dark:text-[#E5E7EB]">
               <Camera className="w-4 h-4 text-[#0066FF] dark:text-[#4096FF] shrink-0" />
               <span className="truncate">
                 {selectedExercise?.recommendedCameraAngle ?? '側面 90°'}
@@ -579,7 +579,7 @@ export function AnalyzerPage({
         </div>
 
         {analysisError && (
-          <div className="px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-medium text-red-700 dark:text-red-300">
+          <div className="px-4 py-3 rounded-[20px] bg-red-500/12 text-xs font-bold text-red-600 dark:text-red-300">
             {analysisError}
           </div>
         )}

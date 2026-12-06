@@ -264,26 +264,21 @@ export function EquipmentScannerModal({
       />
 
       {/* Top Bar */}
-      <header className="px-4 py-3.5 flex items-center justify-between gap-2 bg-[#0B0F17]/90 border-b border-white/10 shrink-0 z-10">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-[#0066FF] flex items-center justify-center">
+      <header className="px-5 py-4 flex items-center justify-between gap-2 bg-[#0B0F17]/90 shrink-0 z-10">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-full bg-[#0066FF] flex items-center justify-center">
             <ScanLine className="w-4 h-4 text-white" />
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-white">AI 器材鏡頭辨識</h2>
-            <p className="text-[11px] text-slate-400">
-              對準健身器材拍照或上傳照片，自動解析操作要領
-            </p>
-          </div>
+          <h2 className="text-base font-extrabold text-white">AI 器材辨識</h2>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setShowKeyPanel((v) => !v)}
             title="設定 Gemini API Key"
             aria-label="設定 Gemini API Key"
-            className={`p-2 rounded-lg transition-transform duration-150 active:scale-[0.97] cursor-pointer ${
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-95 cursor-pointer ${
               showKeyPanel
                 ? 'bg-[#0066FF] text-white'
                 : 'bg-white/10 text-slate-200 hover:bg-white/15'
@@ -298,7 +293,7 @@ export function EquipmentScannerModal({
               onClose();
             }}
             aria-label="關閉器材掃描"
-            className="p-2 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/15 text-slate-200 flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -307,14 +302,14 @@ export function EquipmentScannerModal({
 
       {/* Collapsible Gemini API Key Settings Bar */}
       {showKeyPanel && (
-        <div className="px-4 py-3 bg-[#151B26] border-b border-white/10 space-y-2 shrink-0 z-10">
+        <div className="px-5 py-3.5 bg-[#151B26] space-y-2 shrink-0 z-10">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-slate-200">
+            <span className="font-bold text-slate-200">
               Gemini Vision API Key
             </span>
             {isEnvKeyConfigured && (
-              <span className="text-[11px] text-emerald-400 font-mono">
-                已偵測 .env 金鑰
+              <span className="text-[11px] text-emerald-400 font-mono font-bold">
+                已偵測 .env
               </span>
             )}
           </div>
@@ -323,13 +318,13 @@ export function EquipmentScannerModal({
               type="password"
               value={apiKeyInput}
               onChange={(e) => setApiKeyInput(e.target.value)}
-              placeholder="貼上 Gemini API Key（僅存於本機瀏覽器）"
-              className="flex-1 px-3 py-2 rounded-lg bg-[#0B0F17] border border-white/15 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-[#0066FF]"
+              placeholder="貼上 Gemini API Key"
+              className="flex-1 px-4 py-2.5 rounded-full bg-[#0B0F17] text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
             />
             <button
               type="button"
               onClick={handleSaveApiKey}
-              className="px-3.5 py-2 rounded-lg text-xs font-bold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-transform duration-150 active:scale-[0.97] cursor-pointer shrink-0"
+              className="px-4 py-2.5 rounded-full text-xs font-bold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-transform active:scale-95 cursor-pointer shrink-0"
             >
               套用
             </button>
@@ -372,7 +367,7 @@ export function EquipmentScannerModal({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-bold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
                 >
                   <ImagePlus className="w-4 h-4" />
                   從相簿上傳照片
@@ -412,7 +407,7 @@ export function EquipmentScannerModal({
 
         {/* Error / Missing API Key Action Banner */}
         {scanError && !isAnalyzing && (
-          <div className="absolute inset-x-4 bottom-4 max-w-md mx-auto p-4 rounded-xl bg-[#151B26]/95 border border-white/15 space-y-3">
+          <div className="absolute inset-x-4 bottom-4 max-w-md mx-auto p-5 rounded-[24px] bg-[#151B26]/95 space-y-3.5">
             <div className="flex items-start gap-2 text-xs text-amber-200 leading-relaxed">
               <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <span>{scanError}</span>
@@ -421,7 +416,7 @@ export function EquipmentScannerModal({
               <button
                 type="button"
                 onClick={() => setShowKeyPanel(true)}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/15 text-white transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-white transition-transform active:scale-95 cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 輸入 API Key
@@ -430,10 +425,10 @@ export function EquipmentScannerModal({
                 <button
                   type="button"
                   onClick={handleUseDemoResult}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold bg-[#0066FF] hover:bg-[#0052CC] text-white transition-transform active:scale-95 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  使用模擬結果體驗
+                  模擬體驗
                 </button>
               )}
             </div>
@@ -442,13 +437,13 @@ export function EquipmentScannerModal({
       </div>
 
       {/* Bottom Camera Controls */}
-      <footer className="px-4 py-5 bg-[#0B0F17] border-t border-white/10 shrink-0">
+      <footer className="px-5 py-5 bg-[#0B0F17] shrink-0">
         <div className="max-w-md mx-auto flex items-center justify-between gap-4">
           <button
             type="button"
             disabled={isAnalyzing}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-white disabled:opacity-40 transition-transform active:scale-95 cursor-pointer"
           >
             <ImagePlus className="w-4 h-4" />
             相簿上傳
@@ -459,7 +454,7 @@ export function EquipmentScannerModal({
             disabled={!cameraReady || isAnalyzing || Boolean(capturedImage)}
             onClick={handleCaptureFrame}
             aria-label="拍照辨識器材"
-            className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-35 transition-transform duration-150 active:scale-95 cursor-pointer"
+            className="w-16 h-16 rounded-full bg-white/15 flex items-center justify-center disabled:opacity-35 transition-transform duration-150 active:scale-95 cursor-pointer"
           >
             <span className="w-12 h-12 rounded-full bg-[#0066FF]" />
           </button>
@@ -468,7 +463,7 @@ export function EquipmentScannerModal({
             type="button"
             disabled={isAnalyzing || !capturedImage}
             onClick={handleRescan}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white disabled:opacity-40 transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-white disabled:opacity-40 transition-transform active:scale-95 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             重拍

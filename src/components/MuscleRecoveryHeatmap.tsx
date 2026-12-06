@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
+import { NAV_SPRING } from '../lib/motion';
 import {
-  MUSCLE_REGION_META,
   type MuscleRecoveryInfo,
   type MuscleRegionId,
 } from '../utils/trainingStats';
@@ -14,34 +15,52 @@ interface MuscleRecoveryHeatmapProps {
   compact?: boolean;
 }
 
+const LEFT_MUSCLES: MuscleRegionId[] = [
+  'shoulders',
+  'chest',
+  'biceps',
+  'core',
+  'quads',
+];
+
+const RIGHT_MUSCLES: MuscleRegionId[] = [
+  'back',
+  'triceps',
+  'glutes',
+  'hamstrings',
+];
+
+const BACK_ONLY_MUSCLES = new Set<MuscleRegionId>([
+  'back',
+  'triceps',
+  'glutes',
+  'hamstrings',
+]);
+
 function getRegionColors(status: MuscleRecoveryInfo['status']) {
   switch (status) {
     case 'FATIGUED':
       return {
-        fill: 'rgba(234, 88, 12, 0.8)',
-        stroke: '#ea580c',
-        text: 'text-orange-600 dark:text-orange-400',
+        fill: '#F97316',
+        text: 'text-orange-500 dark:text-orange-400',
         badge:
-          'bg-orange-50 dark:bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-500/30',
+          'bg-orange-500/15 text-orange-600 dark:text-orange-300',
         statusText: '恢復中',
       };
     case 'RECOVERING':
       return {
-        fill: 'rgba(245, 158, 11, 0.78)',
-        stroke: '#d97706',
-        text: 'text-amber-600 dark:text-amber-400',
+        fill: '#F59E0B',
+        text: 'text-amber-500 dark:text-amber-400',
         badge:
-          'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
+          'bg-amber-500/15 text-amber-700 dark:text-amber-300',
         statusText: '接近恢復',
       };
     case 'READY':
     default:
       return {
-        fill: 'rgba(0, 200, 83, 0.85)',
-        stroke: '#00C853',
+        fill: '#00C853',
         text: 'text-[#00C853]',
-        badge:
-          'bg-emerald-50 dark:bg-[#00C853]/15 text-emerald-700 dark:text-[#00C853] border-emerald-200 dark:border-[#00C853]/30',
+        badge: 'bg-[#00C853]/15 text-[#00A846] dark:text-[#00C853]',
         statusText: '已恢復',
       };
   }
@@ -52,9 +71,20 @@ export function MuscleRecoveryHeatmap({
   onSelectMuscleFilter,
   compact = false,
 }: MuscleRecoveryHeatmapProps) {
+  const [viewSide, setViewSide] = useState<'front' | 'back'>('front');
   const [selectedId, setSelectedId] = useState<MuscleRegionId>('chest');
+
   const selected = recoveryMap[selectedId];
   const selectedColor = getRegionColors(selected.status);
+
+  const handleSelectMuscle = (id: MuscleRegionId) => {
+    setSelectedId(id);
+    if (BACK_ONLY_MUSCLES.has(id)) {
+      setViewSide('back');
+    } else if (id !== 'shoulders') {
+      setViewSide('front');
+    }
+  };
 
   const regionProps = (id: MuscleRegionId) => {
     const info = recoveryMap[id];
@@ -62,282 +92,284 @@ export function MuscleRecoveryHeatmap({
     const isSelected = selectedId === id;
     return {
       fill: colors.fill,
-      stroke: isSelected ? '#191F28' : colors.stroke,
-      strokeWidth: isSelected ? 2 : 1.1,
-      className: 'cursor-pointer transition-opacity hover:opacity-90',
+      fillOpacity: isSelected ? 1 : 0.86,
+      stroke: isSelected ? '#0066FF' : 'none',
+      strokeWidth: isSelected ? 2.4 : 0,
+      className: 'cursor-pointer transition-opacity duration-150 hover:opacity-100',
       onClick: () => setSelectedId(id),
     };
   };
 
   return (
-    <div className="rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] p-4 sm:p-5 space-y-4">
-      {/* Header & Legend */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <h3 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
-          從已恢復的肌群開始訓練
+    <div className="rounded-[24px] bg-[#F4F6F8] dark:bg-[#181A20] p-5 sm:p-6 space-y-5">
+      {/* Header + Pill Front/Back Toggle */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h3 className="text-lg sm:text-xl font-extrabold text-[#191F28] dark:text-[#F3F4F6] tracking-tight">
+          從已恢復的肌群開始訓練吧！
         </h3>
 
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#4E5968] dark:text-[#9CA3AF]">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
-            0–24h 疲勞
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-            24–48h 恢復中
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#00C853]" />
-            48h+ 已恢復
-          </span>
+        <div className="inline-flex items-center p-1 rounded-full bg-white dark:bg-[#22252E] self-start sm:self-auto">
+          {(
+            [
+              { id: 'front', label: '正面' },
+              { id: 'back', label: '背面' },
+            ] as const
+          ).map((tab) => {
+            const active = viewSide === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setViewSide(tab.id)}
+                className={`relative px-5 py-1.5 rounded-full text-xs font-bold transition-transform duration-150 active:scale-[0.97] cursor-pointer ${
+                  active
+                    ? 'text-white'
+                    : 'text-[#6B7684] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
+                }`}
+              >
+                {active && (
+                  <motion.div
+                    layoutId="muscle-anatomy-side-pill"
+                    transition={NAV_SPRING}
+                    className="absolute inset-0 rounded-full bg-[#191F28] dark:bg-[#1677FF]"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Main Content: Front & Back Silhouettes + Selected Muscle Detail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-        {/* Front & Back SVG Silhouettes */}
-        <div className="lg:col-span-7 grid grid-cols-2 gap-3">
-          {/* Front View */}
-          <div className="rounded-xl bg-white dark:bg-[#22252E] p-3 flex flex-col items-center">
-            <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF] mb-1">
-              正面視圖
-            </span>
-            <svg
-              viewBox="0 0 180 310"
-              className={`w-full ${compact ? 'max-h-52' : 'max-h-64'}`}
-              role="img"
-              aria-label="正面人體肌群恢復熱圖"
-            >
-              {/* Head & Neck Base */}
-              <circle
-                cx="90"
-                cy="28"
-                r="16"
-                fill="#E5E7EB"
-                stroke="#D1D5DB"
-                strokeWidth="1.2"
-              />
-              <rect
-                x="82"
-                y="43"
-                width="16"
-                height="11"
-                rx="4"
-                fill="#E5E7EB"
-              />
+      {/* Planfit-style Centered Enlarged Anatomy + Floating Left/Right Labels (Zero Boxes) */}
+      <div className="grid grid-cols-[minmax(74px,1fr)_minmax(150px,196px)_minmax(74px,1fr)] sm:grid-cols-[1fr_230px_1fr] items-center gap-1 sm:gap-4 py-2">
+        {/* Left Floating Column */}
+        <div className="flex flex-col justify-between gap-5 sm:gap-6 text-left">
+          {LEFT_MUSCLES.map((id) => {
+            const info = recoveryMap[id];
+            const c = getRegionColors(info.status);
+            const isSelected = selectedId === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleSelectMuscle(id)}
+                className={`group text-left transition-transform duration-150 active:scale-[0.96] cursor-pointer ${
+                  isSelected ? 'scale-[1.04] origin-left' : 'opacity-90 hover:opacity-100'
+                }`}
+              >
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`text-xs sm:text-sm font-bold leading-tight ${
+                      isSelected
+                        ? 'text-[#0066FF] dark:text-[#4096FF]'
+                        : 'text-[#333D4B] dark:text-[#D1D5DB]'
+                    }`}
+                  >
+                    {info.label}
+                  </span>
+                </div>
+                <div
+                  className={`text-lg sm:text-xl font-extrabold font-mono tabular-nums leading-tight mt-0.5 ${c.text}`}
+                >
+                  {info.recoveryPercent}%
+                </div>
+              </button>
+            );
+          })}
+        </div>
 
-              {/* Torso & Limbs Base Outline */}
-              <path
-                d="M52,60 L128,60 L122,148 L58,148 Z"
-                fill="#EDF0F3"
-                stroke="#D1D5DB"
-              />
-              {/* Forearms & Calves neutral */}
-              <path
-                d="M36,120 L48,120 L44,166 L34,166 Z M132,120 L144,120 L146,166 L136,166 Z"
-                fill="#E5E7EB"
-              />
-              <path
-                d="M64,232 L82,232 L78,292 L66,292 Z M98,232 L116,232 L114,292 L102,292 Z"
-                fill="#E5E7EB"
-              />
+        {/* Center Enlarged Human Anatomy SVG */}
+        <div className="flex items-center justify-center">
+          {viewSide === 'front' ? (
+            <svg
+              viewBox="0 0 200 350"
+              className={`w-full ${compact ? 'max-h-[300px]' : 'max-h-[360px]'}`}
+              role="img"
+              aria-label="正面人體肌群恢復圖"
+            >
+              {/* Soft Neutral Body Silhouette */}
+              <g className="fill-[#DFE3E8] dark:fill-[#2A2E39]">
+                {/* Head & Neck */}
+                <ellipse cx="100" cy="28" rx="16" ry="19" />
+                <rect x="91" y="45" width="18" height="14" rx="6" />
+                {/* Torso */}
+                <path d="M58,64 Q100,54 142,64 L132,168 Q100,178 68,168 Z" />
+                {/* Left & Right Arms + Hands */}
+                <path d="M56,68 L36,128 L22,168 Q18,176 26,180 Q32,182 36,174 L52,134 L64,96 Z" />
+                <path d="M144,68 L164,128 L178,168 Q182,176 174,180 Q168,182 164,174 L148,134 L136,96 Z" />
+                {/* Legs & Feet */}
+                <path d="M68,168 L97,172 L91,262 L85,326 L68,334 Q60,336 62,328 L72,262 L64,210 Z" />
+                <path d="M132,168 L103,172 L109,262 L115,326 L132,334 Q140,336 138,328 L128,262 L136,210 Z" />
+              </g>
 
               {/* Shoulders (Deltoids) */}
               <g {...regionProps('shoulders')}>
-                <ellipse cx="48" cy="68" rx="13" ry="11" />
-                <ellipse cx="132" cy="68" rx="13" ry="11" />
+                <path d="M62,62 Q47,64 46,82 Q52,92 64,84 Z" />
+                <path d="M138,62 Q153,64 154,82 Q148,92 136,84 Z" />
                 <title>肩部 {recoveryMap.shoulders.recoveryPercent}%</title>
               </g>
 
               {/* Chest (Pectorals) */}
               <g {...regionProps('chest')}>
-                <path d="M60,58 Q75,54 88,62 L88,88 Q72,92 58,82 Z" />
-                <path d="M120,58 Q105,54 92,62 L92,88 Q108,92 122,82 Z" />
+                <path d="M66,64 Q83,59 98,68 L98,98 Q80,102 65,91 Z" />
+                <path d="M134,64 Q117,59 102,68 L102,98 Q120,102 135,91 Z" />
                 <title>胸肌 {recoveryMap.chest.recoveryPercent}%</title>
               </g>
 
               {/* Biceps */}
               <g {...regionProps('biceps')}>
-                <rect x="36" y="81" width="14" height="36" rx="6" />
-                <rect x="130" y="81" width="14" height="36" rx="6" />
+                <path d="M47,86 Q57,86 58,108 Q54,124 44,122 Q39,106 47,86 Z" />
+                <path d="M153,86 Q143,86 142,108 Q146,124 156,122 Q161,106 153,86 Z" />
                 <title>二頭肌 {recoveryMap.biceps.recoveryPercent}%</title>
               </g>
 
               {/* Core (Abs) */}
               <g {...regionProps('core')}>
-                <rect x="68" y="93" width="44" height="54" rx="10" />
+                <rect x="81" y="104" width="17" height="16" rx="5" />
+                <rect x="102" y="104" width="17" height="16" rx="5" />
+                <rect x="82" y="123" width="16" height="16" rx="5" />
+                <rect x="102" y="123" width="16" height="16" rx="5" />
+                <rect x="84" y="142" width="14" height="19" rx="5" />
+                <rect x="102" y="142" width="14" height="19" rx="5" />
                 <title>核心 {recoveryMap.core.recoveryPercent}%</title>
               </g>
 
               {/* Quads */}
               <g {...regionProps('quads')}>
-                <path d="M60,154 L87,154 L84,228 L64,228 Z" />
-                <path d="M93,154 L120,154 L116,228 L96,228 Z" />
+                <path d="M69,174 Q84,172 95,180 L91,252 Q78,256 71,246 L67,208 Z" />
+                <path d="M131,174 Q116,172 105,180 L109,252 Q122,256 129,246 L133,208 Z" />
                 <title>股四頭肌 {recoveryMap.quads.recoveryPercent}%</title>
               </g>
             </svg>
-          </div>
-
-          {/* Back View */}
-          <div className="rounded-xl bg-white dark:bg-[#22252E] p-3 flex flex-col items-center">
-            <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#9CA3AF] mb-1">
-              背面視圖
-            </span>
+          ) : (
             <svg
-              viewBox="0 0 180 310"
-              className={`w-full ${compact ? 'max-h-52' : 'max-h-64'}`}
+              viewBox="0 0 200 350"
+              className={`w-full ${compact ? 'max-h-[300px]' : 'max-h-[360px]'}`}
               role="img"
-              aria-label="背面人體肌群恢復熱圖"
+              aria-label="背面人體肌群恢復圖"
             >
-              {/* Head & Neck Base */}
-              <circle
-                cx="90"
-                cy="28"
-                r="16"
-                fill="#E5E7EB"
-                stroke="#D1D5DB"
-                strokeWidth="1.2"
-              />
-              <rect
-                x="82"
-                y="43"
-                width="16"
-                height="11"
-                rx="4"
-                fill="#E5E7EB"
-              />
+              {/* Soft Neutral Body Silhouette */}
+              <g className="fill-[#DFE3E8] dark:fill-[#2A2E39]">
+                <ellipse cx="100" cy="28" rx="16" ry="19" />
+                <rect x="91" y="45" width="18" height="14" rx="6" />
+                <path d="M58,64 Q100,54 142,64 L132,168 Q100,178 68,168 Z" />
+                <path d="M56,68 L36,128 L22,168 Q18,176 26,180 Q32,182 36,174 L52,134 L64,96 Z" />
+                <path d="M144,68 L164,128 L178,168 Q182,176 174,180 Q168,182 164,174 L148,134 L136,96 Z" />
+                <path d="M68,168 L97,172 L91,262 L85,326 L68,334 Q60,336 62,328 L72,262 L64,210 Z" />
+                <path d="M132,168 L103,172 L109,262 L115,326 L132,334 Q140,336 138,328 L128,262 L136,210 Z" />
+              </g>
 
-              {/* Forearms & Calves neutral */}
-              <path
-                d="M36,120 L48,120 L44,166 L34,166 Z M132,120 L144,120 L146,166 L136,166 Z"
-                fill="#E5E7EB"
-              />
-              <path
-                d="M64,232 L82,232 L78,292 L66,292 Z M98,232 L116,232 L114,292 L102,292 Z"
-                fill="#E5E7EB"
-              />
-
-              {/* Shoulders (Rear Delts) */}
+              {/* Rear Delts / Shoulders */}
               <g {...regionProps('shoulders')}>
-                <ellipse cx="48" cy="68" rx="13" ry="11" />
-                <ellipse cx="132" cy="68" rx="13" ry="11" />
+                <path d="M62,62 Q47,64 46,82 Q52,92 64,84 Z" />
+                <path d="M138,62 Q153,64 154,82 Q148,92 136,84 Z" />
                 <title>肩部 {recoveryMap.shoulders.recoveryPercent}%</title>
               </g>
 
               {/* Back (Traps + Lats + Erectors) */}
               <g {...regionProps('back')}>
-                <path d="M60,56 L120,56 L124,108 L112,140 L68,140 L56,108 Z" />
+                <path d="M84,56 L100,52 L116,56 L124,78 L100,96 L76,78 Z" />
+                <path d="M64,76 L98,98 L96,148 L72,144 L62,110 Z" />
+                <path d="M136,76 L102,98 L104,148 L128,144 L138,110 Z" />
                 <title>背部 {recoveryMap.back.recoveryPercent}%</title>
               </g>
 
               {/* Triceps */}
               <g {...regionProps('triceps')}>
-                <rect x="36" y="81" width="14" height="36" rx="6" />
-                <rect x="130" y="81" width="14" height="36" rx="6" />
+                <path d="M46,86 Q57,86 58,110 Q53,126 43,122 Q39,104 46,86 Z" />
+                <path d="M154,86 Q143,86 142,110 Q147,126 157,122 Q161,104 154,86 Z" />
                 <title>三頭肌 {recoveryMap.triceps.recoveryPercent}%</title>
               </g>
 
               {/* Glutes */}
               <g {...regionProps('glutes')}>
-                <path d="M62,144 L89,144 L88,176 Q73,182 60,172 Z" />
-                <path d="M91,144 L118,144 L120,172 Q107,182 92,176 Z" />
+                <path d="M68,154 Q84,150 98,158 L97,192 Q80,198 66,184 Z" />
+                <path d="M132,154 Q116,150 102,158 L103,192 Q120,198 134,184 Z" />
                 <title>臀部 {recoveryMap.glutes.recoveryPercent}%</title>
               </g>
 
               {/* Hamstrings */}
               <g {...regionProps('hamstrings')}>
-                <path d="M63,180 L87,180 L84,228 L65,228 Z" />
-                <path d="M93,180 L117,180 L115,228 L96,228 Z" />
+                <path d="M69,196 Q84,200 95,196 L91,254 Q79,256 72,246 Z" />
+                <path d="M131,196 Q116,200 105,196 L109,254 Q121,256 128,246 Z" />
                 <title>腿後側 {recoveryMap.hamstrings.recoveryPercent}%</title>
               </g>
             </svg>
-          </div>
+          )}
         </div>
 
-        {/* Selected Muscle Status & Quick Selector Grid */}
-        <div className="lg:col-span-5 space-y-3">
-          <div className="p-4 rounded-xl bg-white dark:bg-[#22252E] space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6]">
-                {selected.label}
-              </h4>
-              <span
-                className={`px-2.5 py-0.5 rounded-md text-xs font-semibold border ${selectedColor.badge}`}
-              >
-                {selectedColor.statusText}
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between text-xs">
-                <span className="text-[#6B7684] dark:text-[#9CA3AF]">
-                  預估恢復度
-                </span>
-                <span
-                  className={`text-lg font-bold font-mono tabular-nums ${selectedColor.text}`}
-                >
-                  {selected.recoveryPercent}%
-                </span>
-              </div>
-              <div className="h-2 rounded-full bg-[#E5E8EB] dark:bg-white/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${selected.recoveryPercent}%`,
-                    backgroundColor: selectedColor.stroke,
-                  }}
-                />
-              </div>
-              <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] pt-1">
-                {selected.hoursSinceTrained === null
-                  ? '過去 72 小時內尚未訓練，狀態充沛，適合安排訓練。'
-                  : `距上次訓練約 ${selected.hoursSinceTrained} 小時前。`}
-              </p>
-            </div>
-
-            {onSelectMuscleFilter && (
+        {/* Right Floating Column */}
+        <div className="flex flex-col justify-between gap-6 sm:gap-7 text-right">
+          {RIGHT_MUSCLES.map((id) => {
+            const info = recoveryMap[id];
+            const c = getRegionColors(info.status);
+            const isSelected = selectedId === id;
+            return (
               <button
+                key={id}
                 type="button"
-                onClick={() =>
-                  onSelectMuscleFilter(selected.filterKey, selected.label)
-                }
-                className="w-full py-2.5 px-3 rounded-lg text-xs font-semibold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer"
+                onClick={() => handleSelectMuscle(id)}
+                className={`group text-right transition-transform duration-150 active:scale-[0.96] cursor-pointer ${
+                  isSelected ? 'scale-[1.04] origin-right' : 'opacity-90 hover:opacity-100'
+                }`}
               >
-                挑選「{selected.label}」動作加入課表
-              </button>
-            )}
-          </div>
-
-          {/* All 9 Muscles Quick Selector */}
-          <div className="grid grid-cols-3 gap-1.5">
-            {(Object.keys(MUSCLE_REGION_META) as MuscleRegionId[]).map((id) => {
-              const info = recoveryMap[id];
-              const c = getRegionColors(info.status);
-              const isSelected = selectedId === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setSelectedId(id)}
-                  className={`px-2.5 py-2 rounded-lg text-left border transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] cursor-pointer ${
+                <div
+                  className={`text-xs sm:text-sm font-bold leading-tight ${
                     isSelected
-                      ? 'bg-[#EFF6FF] dark:bg-[#1677FF]/20 border-[#0066FF] dark:border-[#1677FF]'
-                      : 'bg-white dark:bg-[#22252E] border-transparent hover:border-[#D1D6DB] dark:hover:border-white/15'
+                      ? 'text-[#0066FF] dark:text-[#4096FF]'
+                      : 'text-[#333D4B] dark:text-[#D1D5DB]'
                   }`}
                 >
-                  <div className="text-[11px] font-semibold text-[#333D4B] dark:text-[#E5E7EB] truncate">
-                    {info.label}
-                  </div>
-                  <div
-                    className={`text-xs font-mono tabular-nums font-bold ${c.text}`}
-                  >
-                    {info.recoveryPercent}%
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                  {info.label}
+                </div>
+                <div
+                  className={`text-lg sm:text-xl font-extrabold font-mono tabular-nums leading-tight mt-0.5 ${c.text}`}
+                >
+                  {info.recoveryPercent}%
+                </div>
+              </button>
+            );
+          })}
         </div>
+      </div>
+
+      {/* Selected Muscle Floating Detail Bar (Zero Borders) */}
+      <div className="p-4 sm:p-5 rounded-[20px] bg-white dark:bg-[#22252E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="text-base font-extrabold text-[#191F28] dark:text-[#F3F4F6]">
+              {selected.label}
+            </span>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${selectedColor.badge}`}
+            >
+              {selectedColor.statusText}
+            </span>
+            <span
+              className={`text-base font-extrabold font-mono tabular-nums ${selectedColor.text}`}
+            >
+              {selected.recoveryPercent}%
+            </span>
+          </div>
+          <p className="text-xs font-medium text-[#6B7684] dark:text-[#9CA3AF]">
+            {selected.hoursSinceTrained === null
+              ? '72 小時內尚未訓練，適合安排主課表'
+              : `距上次訓練約 ${selected.hoursSinceTrained} 小時`}
+          </p>
+        </div>
+
+        {onSelectMuscleFilter && (
+          <button
+            type="button"
+            onClick={() =>
+              onSelectMuscleFilter(selected.filterKey, selected.label)
+            }
+            className="px-5 py-2.5 rounded-full text-xs font-bold bg-[#0066FF] dark:bg-[#1677FF] hover:bg-[#0052CC] text-white transition-[transform,background-color] duration-150 active:scale-[0.97] cursor-pointer shrink-0 self-start sm:self-center"
+          >
+            加入「{selected.label}」動作
+          </button>
+        )}
       </div>
     </div>
   );

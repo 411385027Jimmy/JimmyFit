@@ -24,7 +24,7 @@ export function ThemeToggle({
     <div
       role="radiogroup"
       aria-label="外觀主題切換"
-      className={`inline-flex items-center gap-0.5 rounded-xl bg-[#F4F6F8] dark:bg-[#181A20] p-1 ${
+      className={`inline-flex items-center gap-0.5 rounded-full bg-white dark:bg-[#22252E] p-1 ${
         compact ? '' : 'w-full sm:w-auto'
       }`}
     >
@@ -38,11 +38,11 @@ export function ThemeToggle({
             role="radio"
             aria-checked={active}
             onClick={() => setMode(opt.id)}
-            className={`relative flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-transform duration-150 active:scale-[0.97] cursor-pointer ${
-              compact ? 'px-2.5 py-1.5 text-[11px]' : 'px-3 py-1.5 text-xs'
+            className={`relative flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-full font-bold transition-transform duration-150 active:scale-[0.97] cursor-pointer ${
+              compact ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-1.5 text-xs'
             } ${
               active
-                ? 'text-[#191F28] dark:text-[#F3F4F6]'
+                ? 'text-white dark:text-white'
                 : 'text-[#6B7684] dark:text-[#8B95A1] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'
             }`}
           >
@@ -50,7 +50,7 @@ export function ThemeToggle({
               <motion.div
                 layoutId={layoutGroupId}
                 transition={NAV_SPRING}
-                className="absolute inset-0 rounded-lg bg-white dark:bg-[#2A2E39] shadow-xs"
+                className="absolute inset-0 rounded-full bg-[#191F28] dark:bg-[#1677FF]"
               />
             )}
             <Icon className="relative z-10 w-3.5 h-3.5 shrink-0" />
