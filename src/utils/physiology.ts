@@ -69,31 +69,31 @@ export function computeDailyNutritionTargets(
     10 * weightKg + 6.25 * heightCm - 5 * age + (gender === 'female' ? -161 : 5);
   const bmrKcal = Math.round(rawBmr);
 
-  // Activity multiplier based on weekly training frequency & session length
+  // Activity multiplier calibrated for desk-based lifters (BMR + realistic training/NEAT)
   const days = Math.max(2, Math.min(6, profile.daysPerWeek || 4));
-  const durationBoost = (profile.sessionDurationMin || 60) >= 90 ? 0.06 : 0;
+  const durationBoost = (profile.sessionDurationMin || 60) >= 90 ? 0.03 : 0;
   const activityBase =
     days <= 2
-      ? 1.375
+      ? 1.28
       : days === 3
-        ? 1.46
+        ? 1.34
         : days === 4
-          ? 1.55
+          ? 1.4
           : days === 5
-            ? 1.64
-            : 1.72;
+            ? 1.46
+            : 1.52;
   const activityFactor = activityBase + durationBoost;
   const tdeeKcal = Math.max(
     1200,
     Math.round((bmrKcal * activityFactor) / 10) * 10,
   );
 
-  // Goal-adjusted daily intake target
-  let targetOffset = 240;
+  // Goal-adjusted daily intake target (lean bulk surplus / strength / fat loss deficit)
+  let targetOffset = 150;
   if (profile.goal === 'fat_loss') {
     targetOffset = -350;
   } else if (profile.goal === 'strength') {
-    targetOffset = 100;
+    targetOffset = 50;
   }
   const targetKcal = Math.max(
     1200,
@@ -161,14 +161,14 @@ export function computePhysiologyTargets(
   const tdeeCenter = nutrition.tdeeKcal;
 
   // Goal-adjusted daily intake range
-  let targetMinOffset = 150;
-  let targetMaxOffset = 320;
+  let targetMinOffset = 100;
+  let targetMaxOffset = 200;
   if (profile.goal === 'fat_loss') {
     targetMinOffset = -450;
     targetMaxOffset = -250;
   } else if (profile.goal === 'strength') {
     targetMinOffset = 0;
-    targetMaxOffset = 200;
+    targetMaxOffset = 120;
   }
 
   const tdeeMinKcal = Math.max(1200, Math.round((tdeeCenter - 120) / 10) * 10);
