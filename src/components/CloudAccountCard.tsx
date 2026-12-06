@@ -107,9 +107,35 @@ export function CloudAccountCard({
                   <p className="text-base font-bold text-[#191F28] dark:text-[#F3F4F6] truncate">
                     {displayName}
                   </p>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#00C853]/15 text-[#00A846] dark:text-[#00C853]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#00C853]" />
-                    {isSyncing ? '同步中' : '已同步'}
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      syncError
+                        ? 'bg-red-500/15 text-red-600 dark:text-red-300'
+                        : isSyncing
+                          ? 'bg-[#0066FF]/15 text-[#0066FF] dark:text-[#4096FF]'
+                          : lastSyncedAt
+                            ? 'bg-[#00C853]/15 text-[#00A846] dark:text-[#00C853]'
+                            : 'bg-white dark:bg-[#22252E] text-[#6B7684] dark:text-[#9CA3AF]'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        syncError
+                          ? 'bg-red-500'
+                          : isSyncing
+                            ? 'bg-[#0066FF] animate-pulse'
+                            : lastSyncedAt
+                              ? 'bg-[#00C853]'
+                              : 'bg-[#8B95A1]'
+                      }`}
+                    />
+                    {syncError
+                      ? '同步失敗'
+                      : isSyncing
+                        ? '同步中'
+                        : lastSyncedAt
+                          ? '已同步'
+                          : '待同步'}
                   </span>
                 </div>
                 <p className="text-xs text-[#6B7684] dark:text-[#9CA3AF] truncate">
