@@ -463,7 +463,7 @@ export function FocusWorkoutView({
                       <input
                         type="number"
                         min={0}
-                        step={2.5}
+                        step="any"
                         aria-label="目前組重量"
                         value={activeSet.weightKg}
                         onChange={(e) =>

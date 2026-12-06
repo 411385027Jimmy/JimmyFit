@@ -215,6 +215,7 @@ export function App() {
 
   const handleTabChange = (tab: NavTab) => {
     setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     const nextPath =
       tab === 'planner'
         ? '/'

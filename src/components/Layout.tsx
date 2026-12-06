@@ -71,7 +71,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`relative w-full flex items-center gap-3 px-4 py-3 rounded-full text-sm font-bold transition-transform duration-150 active:scale-[0.97] cursor-pointer ${
+                className={`relative w-full flex items-center gap-3 px-4 py-3 rounded-full text-sm font-bold transition-transform duration-150 active:scale-[0.97] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0066FF] ${
                   isActive
                     ? 'text-[#0066FF] dark:text-[#4096FF]'
                     : 'text-[#4E5968] dark:text-[#9CA3AF] hover:text-[#191F28] dark:hover:text-[#F3F4F6] hover:bg-white/70 dark:hover:bg-white/[0.04]'
@@ -127,7 +127,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`relative flex flex-col items-center justify-center py-2 rounded-full transition-transform duration-150 active:scale-[0.95] cursor-pointer ${
+                className={`relative flex flex-col items-center justify-center py-2 rounded-full transition-transform duration-150 active:scale-[0.95] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0066FF] ${
                   isActive
                     ? 'text-[#0066FF] dark:text-[#4096FF]'
                     : 'text-[#6B7684] dark:text-[#8B95A1] hover:text-[#191F28] dark:hover:text-[#F3F4F6]'

@@ -289,7 +289,7 @@ export function WorkoutExerciseCard({
                               <input
                                 type="number"
                                 min={0}
-                                step={2.5}
+                                step="any"
                                 aria-label={
                                   isWarmup
                                     ? '熱身組重量'
